@@ -11,13 +11,53 @@ import ctypes.util
 import hashlib
 import pickle
 import struct
+import threading
 import zlib
+from collections import OrderedDict
 from pathlib import Path
 
 from Crypto.Cipher import AES
 
 from .config import APP_DIR
 from .crypto import TheiaDecryptor
+
+# ---------- bounded process-wide chunk cache ----------
+#
+# The karte chain (placements → playarea → glb) and the GUI re-read the same umap chunks in
+# every step. Decoding one is 5–15 MB of Theia-decrypt + Oodle-decompress, so full chunks
+# (get_chunk(ci) without a byte limit) are memoized process-wide: bounded FIFO, LRU-touched.
+# nbytes > 0 reads (magic probes) stay uncached; they are small and would only pollute the cache.
+_CHUNK_CACHE_LIMIT = 1 << 30                      # 1 GiB, all containers, all steps
+_chunk_cache: "OrderedDict[tuple, bytes]" = OrderedDict()
+_chunk_cache_bytes = 0
+_chunk_cache_lock = threading.Lock()
+
+
+def _chunk_cache_get(key):
+    with _chunk_cache_lock:
+        v = _chunk_cache.get(key)
+        if v is not None:
+            _chunk_cache.move_to_end(key)
+        return v
+
+
+def _chunk_cache_put(key, value):
+    global _chunk_cache_bytes
+    with _chunk_cache_lock:
+        old = _chunk_cache.get(key)
+        if old is not None:
+            _chunk_cache_bytes -= len(old)
+        _chunk_cache[key] = value
+        _chunk_cache_bytes += len(value)
+        while _chunk_cache_bytes > _CHUNK_CACHE_LIMIT and len(_chunk_cache) > 1:
+            _k, _v = _chunk_cache.popitem(last=False)
+            _chunk_cache_bytes -= len(_v)
+
+
+def chunk_cache_bytes():
+    """Cached bytes (diagnostics)."""
+    with _chunk_cache_lock:
+        return _chunk_cache_bytes
 
 
 # ---------- block decompression (oodle / zlib / zstd) ----------
@@ -351,7 +391,18 @@ class IoStoreContainer:
         return self._ucas
 
     def get_chunk(self, entry_index: int, nbytes: int = 0) -> bytes:
-        """Chunk bytes; nbytes > 0 stops after that many bytes (only the blocks it needs)."""
+        """Chunk bytes; nbytes > 0 stops after that many bytes (only the blocks it needs).
+        Full chunks are served from / cached in the process-wide chunk cache (see module head).
+        Keyed on the ucas mtime+size so a game update (or an out-of-process writer) never
+        serves stale plaintext."""
+        cached = not nbytes
+        if cached:
+            st = self.ucas_path.stat()
+            key = (str(self.ucas_path), st.st_mtime_ns, st.st_size, entry_index)
+        if cached:
+            hit = _chunk_cache_get(key)
+            if hit is not None:
+                return hit
         off, ln = self.chunk_offsets[entry_index]
         if nbytes:
             ln = min(ln, nbytes)
@@ -370,7 +421,10 @@ class IoStoreContainer:
             plain = decompress(bytes(data[:csz]), method_name, usz)
             skip = off % cb if bi == first else 0
             out += plain[skip:skip + min(len(plain) - skip, ln - len(out))]
-        return bytes(out[:ln])
+        out = bytes(out[:ln])
+        if cached:
+            _chunk_cache_put(key, out)
+        return out
 
     def close(self):
         if self._ucas is not None:

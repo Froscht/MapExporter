@@ -373,7 +373,7 @@ def read_unversioned(d, p, end, cls_name, depth=0):
     props = []
     if not head.has_values:
         return p, props
-    for idx, is_nonzero in zen.FIterator(head):
+    for idx, is_nonzero in zen.FIterator(head).iter_values():
         prop = chain_lookup(cls_name, idx)
         if prop is None:
             raise Unsupported(f"{cls_name}: unknown schema index {idx}")

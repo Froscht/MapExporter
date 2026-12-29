@@ -47,7 +47,7 @@ args = [
     # pyqtgraph.opengl actually uses keeps the compiled module out of the tens of MB range.
     # top-level tools/ modules the entry point dispatches to (tools/ is on the compile search path)
     *(f"--include-module={m}" for m in
-      ("arcgui", "mapexport", "blender_glb", "models_tab", "audio_tab", "textures_tab", "i18n")),
+      ("arcgui", "mapexport", "blender_glb", "models_tab", "audio_tab", "textures_tab", "texts_tab", "i18n")),
     # trim: Qt UI translations and Pillow codecs we never use (we only save/load PNG in-memory)
     "--noinclude-qt-translations",
     "--nofollow-import-to=PIL.AvifImagePlugin,PIL.WebPImagePlugin,PIL.TiffImagePlugin,PIL.ImageQt",

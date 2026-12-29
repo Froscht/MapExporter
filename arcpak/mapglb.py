@@ -26,7 +26,8 @@ AttachParent chain (ISM: one per instance) and resolved its mesh reference. This
             planes floating in front of walls (see is_decal)
     --ohne-blaetter  omit sections with a leaf material (StaticMaterials name contains
             Branch/Leaf/Leaves/Foliage/Needle — trees such as Aleppo pine, stone pine, cypress,
-            DeepForest, holly; "Trunk"/"Stem" sections are kept)
+            DeepForest, holly; "Trunk"/"Stem" sections are kept) and ground cover: grass, bushes,
+            weeds, vines, twigs as whole meshes or sections (see is_bewuchs)
     Materials are named after their MaterialInstance (StaticMaterials → import path).
     --crop  keep only what lies in the play area (out/map/<map>_playarea.json; region = outer
             boundary with islands filled, +1 grid cell):
@@ -66,7 +67,7 @@ bulks = collections.defaultdict(list)  # package stem -> [(container, entry id)]
 def reset():
     """Fresh state for one run (a process may export several maps in a row)."""
     global T, cnt, why, glb, umap_idx, ubulk_idx, bulks, MESH_CACHE, GEO, GLTF, LOCAL, NUR_BLATT
-    global BLATT_MATS, EFFEKT_MESHES, HILFS_MESHES, DECAL_MESHES, REGION, REGION_EXTRA, REGION_SUM
+    global BLATT_MATS, EFFEKT_MESHES, HILFS_MESHES, DECAL_MESHES, BEWUCHS_MESHES, REGION, REGION_EXTRA, REGION_SUM
     T = game.templates()          # shared: packages stay parsed across steps
     cnt, why = collections.Counter(), collections.Counter()
     glb = gltf_mod.GlbBuilder()
@@ -75,6 +76,7 @@ def reset():
     EFFEKT_MESHES = collections.Counter()
     HILFS_MESHES = collections.Counter()
     DECAL_MESHES = collections.Counter()
+    BEWUCHS_MESHES = collections.Counter()
     REGION = None
     REGION_EXTRA = [None, None]
     REGION_SUM = [None, None]
@@ -138,6 +140,7 @@ OHNE_DECALS = False
 EFFEKT_MESHES = collections.Counter()      # removed effect meshes (--ohne-effekte)
 HILFS_MESHES = collections.Counter()
 DECAL_MESHES = collections.Counter()
+BEWUCHS_MESHES = collections.Counter()     # removed grass/bush meshes (--ohne-blaetter)
 
 # Helper meshes that are never rendered in game (or only feed lighting / visibility).
 HELPER_PATHS = (
@@ -152,20 +155,32 @@ HELPER_PATHS = (
     "/Engine/EditorMeshes/", "/Engine/EngineMeshes/",      # camera / arrow / billboard meshes
     "/Game/Pioneer/Environment/Props/Interactables/Harvester_01/SM_Harvester_01_Volume_",
 )
+# Mesh-name parts of light/visibility helpers whose own material is unlit black or a fake
+# light cone (SM_Occluders_X_64_Z, SM_MCP_Lightblocker_01, SM_TunnelMain_01_LightBlockingVol_A,
+# SM_MCP_Archives_01_LightCast_01); matched case-insensitively.
+HELPER_NAMES = ("occluder", "lightblocker", "lightblockingvol", "lightcast")
 # Materials that mark placeholder / debug geometry
 HELPER_MATERIALS = ("BasicShapeMaterial", "WorldGridMaterial", "DefaultMaterial",
-                    "M_DebugPreset_", "MI_ProcGrid")
+                    "M_DebugPreset_", "MI_ProcGrid", "MI_WorldGridMaterial_", "BlackUnlitMaterial",
+                    "MI_LightGeo_")
+# Level-design placeholders: engine cones/cylinders/cubes painted with blockout or build-preview
+# materials (TheBlueGate: pink MI_Blockout_Metal_Painted_Pink cones, MI_Blockout_Rust cylinders;
+# Spaceport: "Marker" cylinders with MI_Preview_PicnicBuildSite). Only for /Engine/BasicShapes —
+# real meshes with blockout materials (PracticeRange floors) are shipped geometry.
+BLOCKOUT_MATERIALS = HELPER_MATERIALS + ("MI_Blockout_", "MI_Preview_")
 
 
 def is_helper(r):
     path = (r.get("mesh") or {}).get("path") or ""
-    if path.startswith(HELPER_PATHS) or (r.get("mesh_name") or "").endswith("_Occluder"):
+    name = (r.get("mesh_name") or path.rsplit("/", 1)[-1]).lower()
+    if path.startswith(HELPER_PATHS) or any(k in name for k in HELPER_NAMES):
         return True
     mats = [m for m in r.get("materials") or [] if m]
     if mats and all(m.startswith(HELPER_MATERIALS) for m in mats):
         return True
-    # engine shapes without an override keep BasicShapeMaterial
-    return path.startswith("/Engine/BasicShapes/") and not mats
+    # engine shapes: without an override they keep BasicShapeMaterial; with blockout overrides
+    # they are placeholders
+    return path.startswith("/Engine/BasicShapes/") and all(m.startswith(BLOCKOUT_MATERIALS) for m in mats)
 
 
 def is_decal(r):
@@ -175,6 +190,24 @@ def is_decal(r):
     mats = [m for m in r.get("materials") or [] if m]
     return bool(mats) and all("decal" in m.lower() for m in mats)
 BLATT = ("branch", "leaf", "leaves", "foliage", "needle")
+# Ground cover (--ohne-blaetter as well): grass, bushes, weeds, vines, twigs. Matched on the mesh
+# name (whole mesh dropped) and on section material names (section dropped, like BLATT).
+BEWUCHS = ("grass", "bush", "shrub", "weed", "vines", "vinebush", "_ivy", "fern", "twig",
+           "forestfloorscatter", "candleberr", "agave", "plant_small", "_plants_")
+
+
+def is_bewuchs(name):
+    n = (name or "").lower()
+    # not the rock of the cliff ledges (SM_TBG_CliffGrassLedge_M_01, material
+    # MI_TBG_CliffGrassLedge_01; their grass is the separate …_Grass mesh) nor the swamp walkway
+    if "walkway" in n or ("cliffgrassledge" in n and not n.endswith("_grass")):
+        return False
+    return any(k in n for k in BEWUCHS)
+
+
+def is_blatt_mat(name):
+    n = (name or "").lower()
+    return any(k in n for k in BLATT) or is_bewuchs(n)
 
 
 def material_names(raw, pkg, me):
@@ -205,7 +238,11 @@ def _integral(a):
 
 
 def _rect_sum(S, j0, i0, j1, i1):
-    return S[j1 + 1, i1 + 1] - S[j0, i1 + 1] - S[j1 + 1, i0] + S[j0, i0]
+    # Vectorized over dense index arrays (1-D gather ~2x faster than 4 strided 2-D fancy
+    # indexes per corner); exact integer math. Scalar ints work too (1-D index arithmetic).
+    nc = S.shape[1]                                  # row stride (border column included)
+    F = S.ravel()
+    return F[(j1 + 1) * nc + (i1 + 1)] - F[j0 * nc + (i1 + 1)] - F[(j1 + 1) * nc + i0] + F[j0 * nc + i0]
 
 
 def gltf_mesh(key):
@@ -362,7 +399,7 @@ def mesh_index(rm):
         mats = material_names(raw, pkg, me)
         secs = lod["sections"]
         if OHNE_BLAETTER:
-            weg = [s for s in secs if s[0] < len(mats) and any(k in mats[s[0]].lower() for k in BLATT)]
+            weg = [s for s in secs if s[0] < len(mats) and is_blatt_mat(mats[s[0]])]
             if weg:
                 cnt["Blätter: Meshes mit Blatt-Sektionen"] += 1
                 cnt["Blätter: Sektionen entfernt"] += len(weg)
@@ -555,8 +592,14 @@ def landscapes():
             import numpy as np
             PA, NI, NA = np.asarray(pos), np.asarray(idx, dtype=np.int64), np.asarray(nrm)
             tri = NI.reshape(-1, 3)
+            # per-triangle bbox: min/max over the triangle's 3 vertices (axis 1). B.min(1)
+            # reduces along the STRIDED middle axis (~2.4 s at 225 cells); pairwise np.minimum
+            # over the 3 vertex rows touches the same elements and is exact (min is
+            # order-independent) and ~18x faster.
             B = PA[tri]                                       # (ntri, 3, 3) vertex positions per triangle
-            keep = region_keep_mask(B.min(1), B.max(1))
+            mn = np.minimum(np.minimum(B[:, 0], B[:, 1]), B[:, 2])
+            mx = np.maximum(np.maximum(B[:, 0], B[:, 1]), B[:, 2])
+            keep = region_keep_mask(mn, mx)
             sel = tri[keep].ravel()                           # kept vertices in triangle order
             if sel.size:
                 order = np.argsort(sel, kind="stable")        # first appearance == dict insertion order
@@ -636,6 +679,10 @@ def _run():
             cnt["übersprungen: Decal-Fläche (--ohne-decals)"] += 1
             DECAL_MESHES[r.get("mesh_name") or r["mesh"]["path"].rsplit("/", 1)[-1]] += 1
             continue
+        if OHNE_BLAETTER and is_bewuchs(r.get("mesh_name") or ((r.get("mesh") or {}).get("path") or "").rsplit("/", 1)[-1]):
+            cnt["übersprungen: Gras/Busch (--ohne-blaetter)"] += 1
+            BEWUCHS_MESHES[r.get("mesh_name") or r["mesh"]["path"].rsplit("/", 1)[-1]] += 1
+            continue
         key = mesh_index(r["mesh"])
         if key is None:
             rm = r["mesh"] or {}
@@ -647,9 +694,12 @@ def _run():
         M = [r["world"][0:4], r["world"][4:8], r["world"][8:12], r["world"][12:16]]
         sg = spline_geo(key, r) if r.get("spline_params") else None
         if sg:
-            # Python floats (not numpy scalars): in_region's // cell math must behave like before
-            lo = [float(min(p[k] for p in sg[1])) for k in range(3)]
-            hi = [float(max(p[k] for p in sg[1])) for k in range(3)]
+            # exact min/max of the vertex array (unique per column -> identical to the
+            # former per-vertex genexpr); python floats for in_region's // cell math
+            import numpy as np
+            _mn, _mx = np.asarray(sg[1]).min(0), np.asarray(sg[1]).max(0)
+            lo = [float(_mn[k]) for k in range(3)]
+            hi = [float(_mx[k]) for k in range(3)]
         else:
             b = GEO[key][6]
             lo, hi = [b[k] - b[3 + k] for k in range(3)], [b[k] + b[3 + k] for k in range(3)]
@@ -675,7 +725,8 @@ def _run():
         print("entfernte Blatt-Materialien:", ", ".join(sorted(BLATT_MATS)))
     if EFFEKT_MESHES:
         print("entfernte Effekt-Meshes:", ", ".join(f"{k} ×{v}" for k, v in EFFEKT_MESHES.most_common()))
-    for title, ctr in (("entfernte Hilfsgeometrie", HILFS_MESHES), ("entfernte Decal-Flächen", DECAL_MESHES)):
+    for title, ctr in (("entfernte Hilfsgeometrie", HILFS_MESHES), ("entfernte Decal-Flächen", DECAL_MESHES),
+                       ("entfernter Bewuchs", BEWUCHS_MESHES)):
         if ctr:
             print(f"{title}:", ", ".join(f"{k} ×{v}" for k, v in ctr.most_common(15))
                   + (f" … (+{len(ctr) - 15} weitere)" if len(ctr) > 15 else ""))

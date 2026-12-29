@@ -3,9 +3,11 @@
 Source 1 (always available): the string tables in IoStore - English source text, e.g.
   ST_MapSelection: ID_MAPSELECTION_DAM_FULL = "Dam Battlegrounds"
   ST_Location_RivenTides: ID_LOCATION_RIVENTIDES = "Riven Tides"
-Source 2 (optional): the translations in Localization/Game/<culture>/Game.locres. These live in
-the classic .pak files, whose index is encrypted with the AES key from settings.json.
-If the key is wrong (e.g. after a patch), the English names are used silently.
+Source 2 (optional): the translations in Localization/<target>/<culture>/<target>.locres. These
+live in the classic .pak files. If the pak index is readable they are found by path; otherwise
+(ARC since 2026-11) the entries are scanned in file order and assigned to cultures via the
+target's .locmeta (compiled culture list, same order as the culture folders in the pak).
+On failure the English names are used silently.
 """
 from __future__ import annotations
 
@@ -13,8 +15,8 @@ import re
 import struct
 
 # GUI language -> UE culture
-CULTURES = {"de": "de", "en": "en", "fr": "fr", "es": "es-ES", "it": "it", "pl": "pl",
-            "pt": "pt-BR", "ru": "ru", "zh": "zh-Hans", "ja": "ja"}
+CULTURES = {"de": "de", "en": "en", "fr": "fr", "es": "es", "it": "it", "pl": "pl",
+            "pt": "pt-BR", "ru": "ru", "zh": "zh-Hans", "ja": "ja", "ko": "ko-KR"}
 
 _TABLES = ("/ST_MapSelection.uasset", "/ST_Location.uasset", "/ST_Location_")
 
@@ -27,46 +29,86 @@ def _fstr(b, p):
     return bytes(b[p:p + n]).decode("utf-8", "replace").rstrip("\x00"), p + n
 
 
-def parse_string_table(data: bytes, table: str) -> dict[str, str]:
-    """FStringTable export: FString namespace, i32 count, (FString key, FString text)*."""
-    ns = table.encode() + b"\x00"
-    pat = re.escape(struct.pack("<i", len(ns)) + ns)
-    for m in re.finditer(pat, data):
-        try:
-            q = m.end()
-            n = struct.unpack_from("<i", data, q)[0]
-            q += 4
-            if not 0 < n < 100000:
+def read_string_table(data: bytes, table: str) -> tuple[str, dict[str, str]]:
+    """FStringTable export: FString namespace, i32 count, (FString key, FString text)*.
+
+    The namespace in the export is not always the file name: cooked tables carry the upper-case
+    form (ST_ItemNames -> namespace "ST_ITEMNAMES"), so both spellings are searched and the
+    largest table found wins. Returns (namespace, {key: text}); the namespace is what the
+    .locres files are keyed by.
+    """
+    best: dict[str, str] = {}
+    best_ns = table
+    for name in (table, table.upper()):
+        ns = name.encode() + b"\x00"
+        pat = re.escape(struct.pack("<i", len(ns)) + ns)
+        for m in re.finditer(pat, data):
+            try:
+                q = m.end()
+                n = struct.unpack_from("<i", data, q)[0]
+                q += 4
+                if not 0 < n < 100000:
+                    continue
+                out = {}
+                for _ in range(n):
+                    k, q = _fstr(data, q)
+                    v, q = _fstr(data, q)
+                    out[k] = v
+                if len(out) > len(best):
+                    best, best_ns = out, name
+            except (struct.error, UnicodeDecodeError):
                 continue
-            out = {}
-            for _ in range(n):
-                k, q = _fstr(data, q)
-                v, q = _fstr(data, q)
-                out[k] = v
-            return out
-        except (struct.error, UnicodeDecodeError):
-            continue
-    return {}
+    return best_ns, best
 
 
-def string_tables(containers) -> dict[str, dict[str, str]]:
+def parse_string_table(data: bytes, table: str) -> dict[str, str]:
+    return read_string_table(data, table)[1]
+
+
+def iter_string_tables(containers, only=_TABLES):
+    """(table name, namespace, {key: source text}) for every string table in IoStore whose path
+    contains one of `only` (None = all tables). Tables that exist in several containers (split
+    copies) are yielded once, the largest copy wins."""
     from .iostore import package_entries
-    out = {}
+    found: dict[str, tuple[str, dict[str, str]]] = {}
     for c, path, ud in package_entries(containers, "/Localization/ST_"):
-        if not any(t in path for t in _TABLES):
+        if only is not None and not any(t in path for t in only):
             continue
         name = path.rsplit("/", 1)[-1][:-len(".uasset")]
         try:
-            tbl = parse_string_table(c.get_chunk(ud), name)
+            ns, tbl = read_string_table(c.get_chunk(ud), name)
         except Exception:
             continue
-        if tbl:
-            out[name] = tbl
-    return out
+        if tbl and len(tbl) > len(found.get(name, ("", {}))[1]):
+            found[name] = (ns, tbl)
+    for name in sorted(found):
+        yield name, found[name][0], found[name][1]
+
+
+def string_tables(containers) -> dict[str, dict[str, str]]:
+    return {name: tbl for name, _ns, tbl in iter_string_tables(containers)}
 
 
 # ---------- .locres ----------
 LOCRES_MAGIC = struct.pack("<4I", 0x7574140E, 0xFC034A67, 0x9D90154A, 0x1B7F37C3)
+LOCMETA_MAGIC = struct.pack("<4I", 0xA14CEE4F, 0x83554868, 0xBD464C6C, 0x7C50DA70)
+
+
+def parse_locmeta(b: bytes) -> tuple[str, str, list[str]]:
+    """(native culture, native locres path, compiled cultures). Version 0 has no culture list."""
+    if b[:16] != LOCMETA_MAGIC:
+        raise ValueError("keine .locmeta")
+    ver = b[16]
+    native, p = _fstr(b, 17)
+    path, p = _fstr(b, p)
+    cultures = []
+    if ver >= 2:   # v1 lists cultures too, but XeSS (v1) lists fewer than it ships: unusable
+        n = struct.unpack_from("<i", b, p)[0]
+        p += 4
+        for _ in range(n):
+            c, p = _fstr(b, p)
+            cultures.append(c)
+    return native, path, cultures
 
 
 def parse_locres(b: bytes) -> dict[tuple[str, str], str]:
@@ -113,16 +155,73 @@ def parse_locres(b: bytes) -> dict[tuple[str, str], str]:
     return out
 
 
-def load_locres(pak_dir, aes_keys, culture: str) -> dict[tuple[str, str], str]:
+def _merge(out, culture, table, cultures):
+    if cultures is None or culture in cultures:
+        out.setdefault(culture, {}).update(table)
+
+
+def _locres_by_path(pk, out, cultures):
+    for name in pk.find(".locres"):
+        m = re.search(r"/Localization/[^/]+/([^/]+)/[^/]+\.locres$", name)
+        if m:
+            _merge(out, m.group(1), parse_locres(pk.read(name)), cultures)
+
+
+def _locres_by_scan(pk, out, cultures):
+    """Without an index: consecutive .locres with the same namespace set form one localization
+    target (de, en, es, ...). Its .locmeta lists the compiled cultures in pak order (by path:
+    <target>/<culture>/<target>.locres) and lies between those files, or right before the first.
+    A list is only used if it has exactly as many entries as the group has files; a meta inside
+    the group wins over one before it. No match -> the group is skipped rather than guessed."""
+    groups = []     # [namespace set, [tables], metas inside, metas right before]
+    pending = []    # metas since the last group started
+    for off, size, enc in pk.scan_entries():
+        head = pk.read_at(off, 32 if enc else 16, enc)[:16]
+        if head == LOCRES_MAGIC:
+            tbl = parse_locres(pk.read_at(off, size, enc))
+            sig = frozenset(ns for ns, _ in tbl)
+            if groups and groups[-1][0] == sig:
+                groups[-1][1].append(tbl)
+            else:
+                groups.append([sig, [tbl], [], pending])
+                pending = []
+        elif head == LOCMETA_MAGIC:
+            names = parse_locmeta(pk.read_at(off, size, enc))[2]
+            pending.append(names)
+            if groups:
+                groups[-1][2].append(names)
+    for _sig, tables, inside, before in groups:
+        for candidates in (inside, before):
+            fits = {tuple(m) for m in candidates if len(m) == len(tables)}
+            if fits:
+                if len(fits) == 1:
+                    for culture, tbl in zip(next(iter(fits)), tables):
+                        _merge(out, culture, tbl, cultures)
+                break
+
+
+def load_all_locres(pak_dir, aes_keys, cultures=None, errors=None) -> dict[str, dict]:
+    """{culture: {(namespace, key): text}} over all localization targets (Game, Shared, ...),
+    opening the paks once. cultures=None reads every culture found. Problems are appended to
+    `errors`."""
     from .pakfile import open_paks
-    want = f"/Localization/Game/{culture}/Game.locres"
-    for pk in open_paks(pak_dir, aes_keys, quiet=True):
+    out = {}
+    for pk in open_paks(pak_dir, aes_keys, quiet=True, errors=errors):
         try:
-            for name in pk.find(want):
-                return parse_locres(pk.read(name))
+            if pk.files:
+                _locres_by_path(pk, out, cultures)
+            else:
+                _locres_by_scan(pk, out, cultures)
+        except Exception as e:
+            if errors is not None:
+                errors.append(f"{pk.path.name}: {type(e).__name__}: {e}")
         finally:
             pk.close()
-    return {}
+    return out
+
+
+def load_locres(pak_dir, aes_keys, culture: str) -> dict[tuple[str, str], str]:
+    return load_all_locres(pak_dir, aes_keys, [culture]).get(culture, {})
 
 
 # ---------- map folder -> name mapping ----------

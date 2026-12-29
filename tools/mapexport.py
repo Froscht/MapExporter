@@ -4,7 +4,8 @@ not this docstring, so it survives a --python-flag=no_docstrings release build (
 
 Steps: placements (all static-mesh placements of a map -> out/map/<Map>_placements.jsonl),
 playarea (walkable area -> out/map/<Map>_playarea.json; exit code 3 = the map has none),
-glb (GLB of the map -> out/map/<Map>.glb). Each step is an importable library function
+glb (GLB of the map -> out/map/<Map>.glb), meshcache (map GLB flattened to UE world space for
+NewESP -> out/meshcache/<Level>.glb). Each step is an importable library function
 (arcpak.<step>.run), so this dispatcher calls it in-process instead of re-running a module.
 `karte` runs the three steps in ONE process (recommended one-map command); `all` runs every map in
 turn via `karte`, simplifies with Blender and logs to out/map/logs/.
@@ -27,17 +28,21 @@ USAGE = """Map export from the command line (the GUI runs the same steps).
                                          [--ohne-blaetter] [--ohne-effekte] [--ohne-hilfsgeo]
                                          [--ohne-decals] [--spielbereich] [--volumes] [--ohne-terrain]
                                          [--out=...glb]
+    python tools/mapexport.py meshcache  <Map> [--ziel=ORDNER] [--quelle=…glb] [--voll]
+                                         (statischer Sichtlinien-Cache für NewESP, UE cm, Z up)
     python tools/mapexport.py all        [Map ...] [--ratio=0.25] [--ohne-vereinfachen] [--ohne-crop]
                                          [--mit-blaettern] [--mit-effekten] [--mit-hilfsgeo]
                                          [--mit-decals] [--ab=<Map>] [--neu]
     python tools/mapexport.py textures   list|info|export …   (own help: call `textures` bare)
     python tools/mapexport.py audio      list|info|export|play|ffmpeg …   (own help: call `audio` bare)
     python tools/mapexport.py modelle    list|info|export …   (own help: call `modelle` bare)
+    python tools/mapexport.py texte      list|export …   (Spieltexte aller Sprachen -> CSV/JSON)
 """
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 STEPS = {"placements": "arcpak.placements", "playarea": "arcpak.playarea", "glb": "arcpak.mapglb",
-         "audio": "arcpak.audio", "textures": "arcpak.texture", "modelle": "arcpak.models"}
+         "meshcache": "arcpak.meshcache", "audio": "arcpak.audio", "textures": "arcpak.texture", "modelle": "arcpak.models",
+         "texte": "arcpak.texts"}
 
 
 def map_list():

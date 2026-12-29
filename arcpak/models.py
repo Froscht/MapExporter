@@ -685,6 +685,7 @@ def export_glb(meshes: list[MeshData], path: str, rigged: bool = True, clips=Non
                 joints = [[j, 0, 0, 0]] * len(m.pos)
                 weights = [[1.0, 0.0, 0.0, 0.0]] * len(m.pos)
         gi = glb.add_mesh(m.name, m.pos, m.idx, m.sections, m.nrm, m.uv, mat_names=m.materials,
+                          morph_targets=getattr(m, 'morph_targets', None),
                           joints=joints, weights=weights)
         glb.add_node(gi, name=m.name, skin=skin)
     os.makedirs(os.path.dirname(path), exist_ok=True)

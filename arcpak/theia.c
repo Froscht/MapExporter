@@ -6,6 +6,7 @@
    middle of a page and of a keystream block, hence the skip argument. */
 #include <stdint.h>
 #include <string.h>
+#include <stdlib.h>
 
 #ifdef _WIN32
 #define THEIA_EXPORT __declspec(dllexport)
@@ -63,4 +64,73 @@ THEIA_EXPORT void theia_decrypt_page(uint8_t *data, int len, const uint32_t stat
         for (int j = 0; j < n; j++) data[i + j] = (uint8_t)(data[i + j] - kb[off + j]);
         i += n; off = 0; blk++;
     }
+}
+
+/* One Blake3 compression function (same math as compress16): cv 8 u32 + block 16 u32 -> 16 u32.
+   Exposed so the Python side can run per-page key derivation (TheiaDecryptor._page_state and
+   blake3_hash) in C instead of the pure-Python compress(). */
+THEIA_EXPORT void theia_compress16(const uint32_t cv[8], const uint32_t block[16], uint64_t counter,
+                       uint32_t block_len, uint32_t flags, uint32_t out[16]){
+    compress16(cv, block, counter, block_len, flags, out);
+}
+
+/* Flood fill (play area): mirrors the Python DFS in arcpak/playarea.py EXACTLY, so the
+   pop-order-dependent "Hangregel" counter comes out identical.
+   G: row-major float64 grid (ny*nx), NaN where the terrain height is unknown (NaN comparisons
+   behave like the Python `abs(nan - x) > step` == False).
+   step < 0 disables the slope rule (Python step=None).
+   out_reach: row-major uint8 (ny*nx), written.
+   Returns the number of reached cells; *slope_violations counts blocked slope edges as the
+   Python loop does (one per first-popped endpoint, even for already-reached neighbours). */
+THEIA_EXPORT int playarea_flood_fill(const uint8_t *blocked, const double *G, const int ny, const int nx,
+                       int si, int sj, double step, uint8_t *out_reach, uint32_t *slope_violations){
+    int N = ny * nx;
+    uint64_t *st = (uint64_t*)malloc(sizeof(uint64_t) * (size_t)N);
+    if (!st) return -1;
+    int top = 0;
+    out_reach[(size_t)sj * nx + si] = 1;
+    st[top++] = ((uint64_t)sj << 32) | (uint32_t)si;
+    uint32_t slops = 0;
+    while (top) {
+        uint64_t v = st[--top];
+        int j = (int)(v >> 32), i = (int)(uint32_t)v;
+        double g = G[(size_t)j * nx + i];
+        if (j + 1 < ny) {
+            size_t k = (size_t)(j + 1) * nx + i;
+            if (!out_reach[k] && !blocked[k]) {
+                double d = G[k] - g; if (d < 0) d = -d;
+                if (step < 0 || !(d > step)) { out_reach[k] = 1; st[top++] = ((uint64_t)(j + 1) << 32) | (uint32_t)i; }
+                else slops++;
+            }
+        }
+        if (j > 0) {
+            size_t k = (size_t)(j - 1) * nx + i;
+            if (!out_reach[k] && !blocked[k]) {
+                double d = G[k] - g; if (d < 0) d = -d;
+                if (step < 0 || !(d > step)) { out_reach[k] = 1; st[top++] = ((uint64_t)(j - 1) << 32) | (uint32_t)i; }
+                else slops++;
+            }
+        }
+        if (i + 1 < nx) {
+            size_t k = (size_t)j * nx + (i + 1);
+            if (!out_reach[k] && !blocked[k]) {
+                double d = G[k] - g; if (d < 0) d = -d;
+                if (step < 0 || !(d > step)) { out_reach[k] = 1; st[top++] = ((uint64_t)j << 32) | (uint32_t)(i + 1); }
+                else slops++;
+            }
+        }
+        if (i > 0) {
+            size_t k = (size_t)j * nx + (i - 1);
+            if (!out_reach[k] && !blocked[k]) {
+                double d = G[k] - g; if (d < 0) d = -d;
+                if (step < 0 || !(d > step)) { out_reach[k] = 1; st[top++] = ((uint64_t)j << 32) | (uint32_t)(i - 1); }
+                else slops++;
+            }
+        }
+    }
+    int reached = 0;
+    for (int k = 0; k < N; k++) reached += out_reach[k];
+    free(st);
+    if (slope_violations) *slope_violations = slops;
+    return reached;   /* -1 on allocation failure */
 }

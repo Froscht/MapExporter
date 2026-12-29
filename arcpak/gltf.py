@@ -111,9 +111,13 @@ class GlbBuilder:
         if chans:
             self.animations.append({"name": name, "samplers": samplers, "channels": chans})
 
-    def add_mesh(self, name, pos, idx, sections, nrm=None, uv=None, mat_names=None, joints=None, weights=None):
+    def add_mesh(self, name, pos, idx, sections, nrm=None, uv=None, mat_names=None, joints=None, weights=None,
+                 morph_targets=None):
         """pos/nrm in UE coordinates (cm), idx = LOD index list, sections = (mat, first, ntri, vmin, vmax).
-        joints/weights: optional 4 skin influences per vertex (indices into the skin's joint list)."""
+        joints/weights: optional 4 skin influences per vertex (indices into the skin's joint list).
+        morph_targets: optional {morph_name: {src_vertex_idx: (dx_cm, dy_cm, dz_cm)}}; emitted as glTF
+        morph targets (POSITION only), with target names in mesh.extras.targetNames and default weights
+        all 0 (consumers pick per-actor weights at runtime)."""
         import numpy as np
         P = np.asarray(pos, dtype=np.float64)
         NRM = None if nrm is None else np.asarray(nrm, dtype=np.float64)
@@ -155,8 +159,32 @@ class GlbBuilder:
             prim = {"attributes": attrs, "indices": ia, "mode": 4}
             mname = mat_names[mat] if mat_names and 0 <= mat < len(mat_names) else f"mat{mat}"
             prim["material"] = self.material(mname)
+            if morph_targets:
+                targets = []
+                for mname_, deltas in morph_targets.items():
+                    # Build a (nv × 3) float32 delta array in glTF space (metres,
+                    # x/z/y swap to match POSITION conversion). Vertices not
+                    # listed in `deltas` get (0,0,0).
+                    D = np.zeros((nv, 3), dtype="<f4")
+                    for src, dx, dy, dz in deltas:
+                        li = src - vmin
+                        if 0 <= li < nv:
+                            # Same (x, z, y) · 0.01 mapping as POSITION above.
+                            D[li, 0] = dx * 0.01
+                            D[li, 1] = dz * 0.01
+                            D[li, 2] = dy * 0.01
+                    mn, mx = D.min(0), D.max(0)
+                    acc = self._acc(D.tobytes(), 5126, nv, "VEC3", 34962,
+                                    [float(mn[k]) for k in range(3)], [float(mx[k]) for k in range(3)])
+                    targets.append({"POSITION": acc})
+                prim["targets"] = targets
             prims.append(prim)
-        self.meshes.append({"name": name, "primitives": prims})
+        m = {"name": name, "primitives": prims}
+        if morph_targets:
+            names = list(morph_targets.keys())
+            m["weights"] = [0.0] * len(names)
+            m["extras"] = {"targetNames": names}
+        self.meshes.append(m)
         return len(self.meshes) - 1
 
     def add_node(self, mesh, name=None, translation=None, rotation=None, scale=None, matrix=None, skin=None):

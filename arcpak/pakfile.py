@@ -4,6 +4,11 @@ Layout: the whole file is Theia-encrypted (sidecar <file>.pak.meta, as with .uca
 is a normal UE5 pak: footer at the end of the file, AES-encrypted index with "encoded entries"
 and a full directory index. Mainly needed for the localization files
 (Localization/Game/<culture>/Game.locres), which are not stored in IoStore.
+
+The index cannot always be read: since the 2026-11 patch ARC protects it with something other
+than the data AES key (the key still decrypts encrypted entries, verified). scan_entries() then
+walks the entries themselves - each one is preceded by its serialized FPakEntry, large files are
+aligned to 64 KiB with zero padding - which reaches the index offset byte-exactly.
 """
 from __future__ import annotations
 
@@ -38,7 +43,13 @@ class PakFile:
         self._keys = [bytes.fromhex(k["key"] if isinstance(k, dict) else k) for k in aes_keys]
         self._f = None
         self.files: dict[str, tuple[int, int, bool]] = {}   # path -> (offset, size, encrypted)
-        self._read_index()
+        self._read_footer()
+        try:
+            self._read_index()
+        except Exception as e:      # see module docstring; scan_entries() still works
+            self.index_error = f"{type(e).__name__}: {e}"
+        else:
+            self.index_error = None
 
     # ---- raw access ----
     def _read(self, off, n) -> bytearray:
@@ -61,17 +72,20 @@ class PakFile:
         return self._aes(self._read(off, (n + 15) // 16 * 16))[:n]
 
     # ---- Index ----
-    def _read_index(self):
+    def _read_footer(self):
         tail_n = min(self.size, 1024)
         tail = self._read(self.size - tail_n, tail_n)
         i = tail.rfind(struct.pack("<I", PAK_MAGIC))
         if i < 1:
             raise ValueError(f"{self.path.name}: kein Pak-Footer")
-        enc_index = tail[i - 1] != 0
-        self.version, ioff, isz = struct.unpack_from("<IQQ", tail, i + 4)
+        self._enc_index = tail[i - 1] != 0
+        self.version, self.index_offset, self.index_size = struct.unpack_from("<IQQ", tail, i + 4)
         if self.version < 10:
             raise ValueError(f"{self.path.name}: Pak-Version {self.version} nicht unterstützt")
-        idx = self._block(ioff, isz, enc_index)
+
+    def _read_index(self):
+        enc_index = self._enc_index
+        idx = self._block(self.index_offset, self.index_size, enc_index)
         self.mount, p = _fstring(idx, 0)
         n_entries, _seed = struct.unpack_from("<iQ", idx, p); p += 12
         has_hash = struct.unpack_from("<i", idx, p)[0]; p += 4
@@ -125,18 +139,70 @@ class PakFile:
         hdr = 8 + 8 + 8 + 4 + 20 + 1 + 4
         return self._block(off + hdr, size, encrypted)
 
+    # ---- index-free access ----
+    def _entry_header(self, pos):
+        """(header length, size, compression method, encrypted) of the FPakEntry at pos, or None
+        if the bytes there are not a plausible in-data entry header (offset field is 0)."""
+        h = bytes(self._read(pos, 64))
+        if len(h) < 53:
+            return None
+        off, csize, usize, method = struct.unpack_from("<QQQI", h)
+        if off or not 0 < csize < 1 << 34 or not 0 < usize < 1 << 34 or method > 8:
+            return None
+        q = 48
+        if method:
+            nblocks = struct.unpack_from("<I", h, q)[0]
+            if not 0 < nblocks < 1 << 20:
+                return None
+            q += 4 + 16 * nblocks
+            h = bytes(self._read(pos, q + 5))
+        flags = h[q]
+        if flags > 3:
+            return None
+        return q + 5, csize, method, bool(flags & 1)
+
+    def scan_entries(self):
+        """Yield (data offset, size, encrypted) for every uncompressed entry, in file order,
+        without the index. Compressed entries are skipped (read() does not support them)."""
+        pos, end = 0, self.index_offset
+        while pos < end:
+            e = self._entry_header(pos)
+            if e is None:
+                # alignment padding: zeros up to the next entry, whose first non-zero byte is
+                # in its size field (8..15 bytes after the header start)
+                buf = bytes(self._read(pos, min(1 << 20, end - pos)))
+                nz = next((j for j, b in enumerate(buf) if b), None)
+                if nz is None or nz < 8:
+                    return
+                pos = next((c for c in range(pos + nz - 8, pos + nz - 16, -1)
+                            if self._entry_header(c)), None)
+                if pos is None:
+                    return
+                continue
+            hlen, size, method, encrypted = e
+            if not method:
+                yield pos + hlen, size, encrypted
+            pos += hlen + ((size + 15) // 16 * 16 if encrypted else size)
+
+    def read_at(self, data_offset, size, encrypted) -> bytes:
+        return self._block(data_offset, size, encrypted)
+
     def close(self):
         if self._f:
             self._f.close()
             self._f = None
 
 
-def open_paks(pak_dir, aes_keys, quiet=False) -> list[PakFile]:
+def open_paks(pak_dir, aes_keys, quiet=False, errors=None) -> list[PakFile]:
+    """All paks with a readable footer (index_error says whether the index is usable).
+    Failures are printed (unless quiet) and appended to `errors`."""
     out = []
     for p in sorted(Path(pak_dir).glob("*.pak")):
         try:
             out.append(PakFile(p, aes_keys))
         except Exception as e:  # empty paks (365 B) often have no directory index
+            if errors is not None:
+                errors.append(f"{p.name}: {type(e).__name__}: {e}")
             if not quiet:
                 print(f"[warn] {p.name}: {e}")
     return out

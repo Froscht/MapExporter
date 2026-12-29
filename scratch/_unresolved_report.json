@@ -1,0 +1,1028 @@
+{
+ "items": [
+  {
+   "class": "DA_Item_Augment_Combat_T1",
+   "core": "AUGMENT_COMBAT_T1",
+   "confidence": "ref",
+   "key": "ID_ITEMNAMES_AUGMENT_COMBAT_T1",
+   "name": "Combat Mk. 1",
+   "table": "ST_ItemNames_Augments",
+   "asset": "DA_UIMetaData_Augment_Combat_T1.uasset",
+   "alternatives": []
+  },
+  {
+   "class": "DA_Item_Augment_Looting_T1",
+   "core": "AUGMENT_LOOTING_T1",
+   "confidence": "ref",
+   "key": "ID_ITEMNAMES_AUGMENT_LOOTING_T1",
+   "name": "Looting Mk. 1",
+   "table": "ST_ItemNames_Augments",
+   "asset": "DA_UIMetaData_Augment_Looting_T1.uasset",
+   "alternatives": []
+  },
+  {
+   "class": "DA_Item_Augment_Raider_T4_Safekeeper",
+   "core": "AUGMENT_RAIDER_T4_SAFEKEEPER",
+   "confidence": "ref",
+   "key": "ID_ITEMNAMES_AUGMENT_LOOTING_T3_CUSTODIAN",
+   "name": "Looting Mk. 3 (Safekeeper)",
+   "table": "ST_ItemNames_Augments",
+   "asset": "DA_UIMetaData_Augment_Raider_T4_Safekeeper.uasset",
+   "alternatives": []
+  },
+  {
+   "class": "DA_Item_BasicStickyGrenade",
+   "core": "BASICSTICKYGRENADE",
+   "confidence": "ref",
+   "key": "ID_ITEMNAMES_THROWABLES_SNAP_BLAST_GRENADE",
+   "name": "Snap Blast Grenade",
+   "table": "ST_ItemNames_Throwables",
+   "asset": "DA_UIMetaData_BasicStickyGrenade.uasset",
+   "alternatives": []
+  },
+  {
+   "class": "DA_Item_BattleRifle_LeverAction_01",
+   "core": "BATTLERIFLE_LEVERACTION_01",
+   "confidence": "ref",
+   "key": "ST_ITEMNAME_FIREARM_BATTLERIFLE_LEVERACTION_01",
+   "name": "Renegade",
+   "table": "ST_ItemNames_Firearms",
+   "asset": "DA_UIMetaData_BattleRifle_LeverAction_01.uasset",
+   "alternatives": []
+  },
+  {
+   "class": "DA_Item_BattleRifle_SemiAuto_Light_01",
+   "core": "BATTLERIFLE_SEMIAUTO_LIGHT_01",
+   "confidence": "ref",
+   "key": "ST_ITEMNAME_FIREARM_BATTLERIFLE_SEMIAUTO_LIGHT_01",
+   "name": "Stiletto",
+   "table": "ST_ItemNames_Firearms",
+   "asset": "DA_UIMetaData_BattleRifle_SemiAuto_Light_01.uasset",
+   "alternatives": []
+  },
+  {
+   "class": "DA_Item_Consumable_Lemon",
+   "core": "CONSUMABLE_LEMON",
+   "confidence": "ref",
+   "key": "ID_ITEMNAMES_LEMON",
+   "name": "Lemon",
+   "table": "ST_ItemNames",
+   "asset": "DA_UIMetaData_Consumable_Lemon.uasset",
+   "alternatives": []
+  },
+  {
+   "class": "DA_Item_Consumable_Olives",
+   "core": "CONSUMABLE_OLIVES",
+   "confidence": "ref",
+   "key": "ID_ITEMNAMES_OLIVES",
+   "name": "Olives",
+   "table": "ST_ItemNames",
+   "asset": "DA_UIMetaData_Consumable_Olives.uasset",
+   "alternatives": []
+  },
+  {
+   "class": "DA_Item_Consumable_ShieldOverTimePack",
+   "core": "CONSUMABLE_SHIELDOVERTIMEPACK",
+   "confidence": "ref",
+   "key": "ID_ITEMNAMES_CONSUMABLES_SHIELD_OVER_TIME_PACK",
+   "name": "Shield Recharger",
+   "table": "ST_ItemNames_Consumables",
+   "asset": "DA_UIMetaData_Consumable_ShieldOverTimePack.uasset",
+   "alternatives": []
+  },
+  {
+   "class": "DA_Item_CrashPad",
+   "core": "CRASHPAD",
+   "confidence": "ref",
+   "key": "ID_ITEMNAMES_THROWABLES_CRASHPAD",
+   "name": "Crash Mat",
+   "table": "ST_ItemNames_Throwables",
+   "asset": "DA_UIMetaData_CrashPad.uasset",
+   "alternatives": []
+  },
+  {
+   "class": "DA_Item_Gadget_Instrument_Flute",
+   "core": "GADGET_INSTRUMENT_FLUTE",
+   "confidence": "ref",
+   "key": "ID_ITEMNAMES_GADGETS_INSTRUMENT_FLUTE",
+   "name": "Recorder",
+   "table": "ST_ItemNames_Gadgets",
+   "asset": "DA_UIMetaData_Gadget_Instrument_Flute.uasset",
+   "alternatives": []
+  },
+  {
+   "class": "DA_Item_HealingHoT_Improvised",
+   "core": "HEALINGHOT_IMPROVISED",
+   "confidence": "ref",
+   "key": "ID_ITEMNAMES_CONSUMABLES_HERBAL_BANDAGE",
+   "name": "Herbal Bandage",
+   "table": "ST_ItemNames_Consumables",
+   "asset": "DA_UIMetaData_HealingHoT_Improvised.uasset",
+   "alternatives": []
+  },
+  {
+   "class": "DA_Item_HomingMissileGrenade",
+   "core": "HOMINGMISSILEGRENADE",
+   "confidence": "ref",
+   "key": "ID_ITEMNAMES_THROWABLES_HOMINGMISSILEGRENADE",
+   "name": "Seeker Grenade",
+   "table": "ST_ItemNames_Throwables",
+   "asset": "DA_UIMetaData_HomingMissileGrenade.uasset",
+   "alternatives": []
+  },
+  {
+   "class": "DA_Item_LauncherAmmo",
+   "core": "LAUNCHERAMMO",
+   "confidence": "ref",
+   "key": "ID_ITEMNAMES_LAUNCHER_AMMO",
+   "name": "Launcher Ammo",
+   "table": "ST_ItemNames",
+   "asset": "DA_UIMetaData_LauncherAmmo.uasset",
+   "alternatives": []
+  },
+  {
+   "class": "DA_Item_RemoteTrap_FireworkBox",
+   "core": "REMOTETRAP_FIREWORKBOX",
+   "confidence": "ref",
+   "key": "ID_ITEMNAMES_DEPLOYABLES_REMOTETRAP_FIREWORKBOX",
+   "name": "Fireworks Box",
+   "table": "ST_ItemNames_Deployables",
+   "asset": "DA_UIMetaData_RemoteTrap_FireworkBox.uasset",
+   "alternatives": []
+  },
+  {
+   "class": "DA_Item_SMG_LowTier_01",
+   "core": "SMG_LOWTIER_01",
+   "confidence": "ref",
+   "key": "ST_ITEMNAME_FIREARM_SMG_LOWTIER_01",
+   "name": "Stitcher",
+   "table": "ST_ItemNames_Firearms",
+   "asset": "DA_UIMetaData_SMG_LowTier_01.uasset",
+   "alternatives": []
+  },
+  {
+   "class": "DA_Item_Salvage_AdvancedGunParts",
+   "core": "SALVAGE_ADVANCEDGUNPARTS",
+   "confidence": "ref",
+   "key": "ID_ITEMNAMES_ADVANCED_MECHANICAL_COMPONENTS",
+   "name": "Advanced Mechanical Components",
+   "table": "ST_ItemNames",
+   "asset": "DA_UIMetaData_Salvage_AdvancedGunParts.uasset",
+   "alternatives": []
+  },
+  {
+   "class": "DA_Item_Salvage_ArchiveDeskLamp",
+   "core": "SALVAGE_ARCHIVEDESKLAMP",
+   "confidence": "ref",
+   "key": "ID_OUTPOST_FURNITURE_CA_LAMPDESK_01_A",
+   "name": "Archive Desk Lamp",
+   "table": "ST_Outpost_Furniture",
+   "asset": "DA_UIMetaData_Salvage_ArchiveDeskLamp.uasset",
+   "alternatives": []
+  },
+  {
+   "class": "DA_Item_Salvage_AscensionMaterial2",
+   "core": "SALVAGE_ASCENSIONMATERIAL2",
+   "confidence": "ref",
+   "key": "ID_ITEMNAMES_ASCENSIONMATERIAL2",
+   "name": "Pressure Regulator",
+   "table": "ST_ItemNames",
+   "asset": "DA_UIMetaData_Salvage_AscensionMaterial2.uasset",
+   "alternatives": []
+  },
+  {
+   "class": "DA_Item_Salvage_BronzeMaskFragment_01",
+   "core": "SALVAGE_BRONZEMASKFRAGMENT_01",
+   "confidence": "ref",
+   "key": "ID_ITEMNAMES_MASKFRAGMENT",
+   "name": "Mask Fragment",
+   "table": "ST_ItemNames",
+   "asset": "DA_UIMetaData_Salvage_BronzeMaskFragment_01.uasset",
+   "alternatives": []
+  },
+  {
+   "class": "DA_Item_Salvage_BureauDeskLamp",
+   "core": "SALVAGE_BUREAUDESKLAMP",
+   "confidence": "ref",
+   "key": "ID_OUTPOST_FURNITURE_GVT_LAMPDESK_01_A",
+   "name": "Bureau Desk Lamp",
+   "table": "ST_Outpost_Furniture",
+   "asset": "DA_UIMetaData_Salvage_BureauDeskLamp.uasset",
+   "alternatives": []
+  },
+  {
+   "class": "DA_Item_Salvage_Collector1",
+   "core": "SALVAGE_COLLECTOR1",
+   "confidence": "ref",
+   "key": "ID_ITEMNAMES_COLLECTOR1",
+   "name": "Emperor Modulator",
+   "table": "ST_ItemNames",
+   "asset": "DA_UIMetaData_Salvage_Collector1.uasset",
+   "alternatives": []
+  },
+  {
+   "class": "DA_Item_Salvage_CollectorKeyComponent_03",
+   "core": "SALVAGE_COLLECTORKEYCOMPONENT_03",
+   "confidence": "ref",
+   "key": "ID_ITEMNAMES_FROZENTRAIL_COLLECTORKEYCOMPONENT_03",
+   "name": "ARC Conductive Coupler",
+   "table": "ST_ItemNames",
+   "asset": "DA_UIMetaData_Salvage_CollectorKeyComponent_03.uasset",
+   "alternatives": []
+  },
+  {
+   "class": "DA_Item_Salvage_DeadFlowerBouquet_01",
+   "core": "SALVAGE_DEADFLOWERBOUQUET_01",
+   "confidence": "ref",
+   "key": "ID_ITEMNAMES_DEADFLOWERS",
+   "name": "Dead Flowers",
+   "table": "ST_ItemNames",
+   "asset": "DA_UIMetaData_Salvage_DeadFlowerBouquet_01.uasset",
+   "alternatives": []
+  },
+  {
+   "class": "DA_Item_Salvage_DeskLamp",
+   "core": "SALVAGE_DESKLAMP",
+   "confidence": "ref",
+   "key": "ID_ITEMNAMES_DESK_LAMP",
+   "name": "Desk Lamp",
+   "table": "ST_ItemNames",
+   "asset": "DA_UIMetaData_Salvage_DeskLamp.uasset",
+   "alternatives": []
+  },
+  {
+   "class": "DA_Item_Salvage_ExodusBook",
+   "core": "SALVAGE_EXODUSBOOK",
+   "confidence": "ref",
+   "key": "ID_ITEMNAMES_EXODUSBOOK",
+   "name": "Exodus Technical Handbook",
+   "table": "ST_ItemNames",
+   "asset": "DA_UIMetaData_Salvage_ExodusBook.uasset",
+   "alternatives": []
+  },
+  {
+   "class": "DA_Item_Salvage_ExodusPrototype",
+   "core": "SALVAGE_EXODUSPROTOTYPE",
+   "confidence": "ref",
+   "key": "ID_ITEMNAMES_SALVAGE_EXODUS_MODULES",
+   "name": "Exodus Modules",
+   "table": "ST_ItemNames_Salvage",
+   "asset": "DA_UIMetaData_Salvage_ExodusPrototype.uasset",
+   "alternatives": []
+  },
+  {
+   "class": "DA_Item_Salvage_ExplosiveMixture",
+   "core": "SALVAGE_EXPLOSIVEMIXTURE",
+   "confidence": "ref",
+   "key": "ID_ITEMNAMES_EXPLOSIVE_MIXTURE",
+   "name": "Crude Explosives",
+   "table": "ST_ItemNames",
+   "asset": "DA_UIMetaData_Salvage_ExplosiveMixture.uasset",
+   "alternatives": []
+  },
+  {
+   "class": "DA_Item_Salvage_FootballShoes_01_Green",
+   "core": "SALVAGE_FOOTBALLSHOES_01_GREEN",
+   "confidence": "ref",
+   "key": "ID_TRINKET_FOOTBALLERSHOES",
+   "name": "Colorful Shoes",
+   "table": "ST_SpecialTrinkets",
+   "asset": "DA_UIMetaData_Salvage_FootballShoes_01_Green.uasset",
+   "alternatives": []
+  },
+  {
+   "class": "DA_Item_Salvage_FootballShoes_01_Red",
+   "core": "SALVAGE_FOOTBALLSHOES_01_RED",
+   "confidence": "ref",
+   "key": "ID_TRINKET_FOOTBALLERSHOES",
+   "name": "Colorful Shoes",
+   "table": "ST_SpecialTrinkets",
+   "asset": "DA_UIMetaData_Salvage_FootballShoes_01_Red.uasset",
+   "alternatives": []
+  },
+  {
+   "class": "DA_Item_Salvage_FootballShoes_01_Silver",
+   "core": "SALVAGE_FOOTBALLSHOES_01_SILVER",
+   "confidence": "ref",
+   "key": "ID_TRINKET_FOOTBALLERSHOES",
+   "name": "Colorful Shoes",
+   "table": "ST_SpecialTrinkets",
+   "asset": "DA_UIMetaData_Salvage_FootballShoes_01_Silver.uasset",
+   "alternatives": []
+  },
+  {
+   "class": "DA_Item_Salvage_FrozenTrailMat1",
+   "core": "SALVAGE_FROZENTRAILMAT1",
+   "confidence": "ref",
+   "key": "ID_ITEMNAMES_FROZENTRAILMAT1",
+   "name": "Steel Cable",
+   "table": "ST_ItemNames",
+   "asset": "DA_UIMetaData_Salvage_FrozenTrailMat1.uasset",
+   "alternatives": []
+  },
+  {
+   "class": "DA_Item_Salvage_FrozenTrailMat2",
+   "core": "SALVAGE_FROZENTRAILMAT2",
+   "confidence": "ref",
+   "key": "ID_ITEMNAMES_FROZENTRAILMAT2",
+   "name": "Epoxy Bucket",
+   "table": "ST_ItemNames",
+   "asset": "DA_UIMetaData_Salvage_FrozenTrailMat2.uasset",
+   "alternatives": []
+  },
+  {
+   "class": "DA_Item_Salvage_FrozenTrailMat3",
+   "core": "SALVAGE_FROZENTRAILMAT3",
+   "confidence": "ref",
+   "key": "ID_ITEMNAMES_FROZENTRAILMAT3",
+   "name": "Insulation Roll",
+   "table": "ST_ItemNames",
+   "asset": "DA_UIMetaData_Salvage_FrozenTrailMat3.uasset",
+   "alternatives": []
+  },
+  {
+   "class": "DA_Item_Salvage_FrozenTrailMechanical1",
+   "core": "SALVAGE_FROZENTRAILMECHANICAL1",
+   "confidence": "ref",
+   "key": "ID_ITEMNAMES_FROZENTRAILMECHANICAL1",
+   "name": "Cable Stripper",
+   "table": "ST_ItemNames",
+   "asset": "DA_UIMetaData_Salvage_FrozenTrailMechanical1.uasset",
+   "alternatives": []
+  },
+  {
+   "class": "DA_Item_Salvage_FrozenTrailMechanical2",
+   "core": "SALVAGE_FROZENTRAILMECHANICAL2",
+   "confidence": "ref",
+   "key": "ID_ITEMNAMES_FROZENTRAILMECHANICAL2",
+   "name": "Hand Drill",
+   "table": "ST_ItemNames",
+   "asset": "DA_UIMetaData_Salvage_FrozenTrailMechanical2.uasset",
+   "alternatives": []
+  },
+  {
+   "class": "DA_Item_Salvage_FrozenTrailMechanical3",
+   "core": "SALVAGE_FROZENTRAILMECHANICAL3",
+   "confidence": "ref",
+   "key": "ID_ITEMNAMES_FROZENTRAILMECHANICAL3",
+   "name": "Laser Level",
+   "table": "ST_ItemNames",
+   "asset": "DA_UIMetaData_Salvage_FrozenTrailMechanical3.uasset",
+   "alternatives": []
+  },
+  {
+   "class": "DA_Item_Salvage_FrozenTrailMechanical4",
+   "core": "SALVAGE_FROZENTRAILMECHANICAL4",
+   "confidence": "ref",
+   "key": "ID_ITEMNAMES_FROZENTRAILMECHANICAL4",
+   "name": "Radial Press",
+   "table": "ST_ItemNames",
+   "asset": "DA_UIMetaData_Salvage_FrozenTrailMechanical4.uasset",
+   "alternatives": []
+  },
+  {
+   "class": "DA_Item_Salvage_FrozenTrailTech1",
+   "core": "SALVAGE_FROZENTRAILTECH1",
+   "confidence": "ref",
+   "key": "ID_ITEMNAMES_FROZENTRAILTECH1",
+   "name": "Mini Pump",
+   "table": "ST_ItemNames",
+   "asset": "DA_UIMetaData_Salvage_FrozenTrailTech1.uasset",
+   "alternatives": []
+  },
+  {
+   "class": "DA_Item_Salvage_FrozenTrailTech2",
+   "core": "SALVAGE_FROZENTRAILTECH2",
+   "confidence": "ref",
+   "key": "ID_ITEMNAMES_FROZENTRAILTECH2",
+   "name": "Calculator",
+   "table": "ST_ItemNames",
+   "asset": "DA_UIMetaData_Salvage_FrozenTrailTech2.uasset",
+   "alternatives": []
+  },
+  {
+   "class": "DA_Item_Salvage_FrozenTrailTech3",
+   "core": "SALVAGE_FROZENTRAILTECH3",
+   "confidence": "ref",
+   "key": "ID_ITEMNAMES_FROZENTRAILTECH3",
+   "name": "Differential Microphone",
+   "table": "ST_ItemNames",
+   "asset": "DA_UIMetaData_Salvage_FrozenTrailTech3.uasset",
+   "alternatives": []
+  },
+  {
+   "class": "DA_Item_Salvage_FrozenTrailTech4",
+   "core": "SALVAGE_FROZENTRAILTECH4",
+   "confidence": "ref",
+   "key": "ID_ITEMNAMES_FROZENTRAILTECH4",
+   "name": "Thermal Shaker",
+   "table": "ST_ItemNames",
+   "asset": "DA_UIMetaData_Salvage_FrozenTrailTech4.uasset",
+   "alternatives": []
+  },
+  {
+   "class": "DA_Item_Salvage_MajolicaTazza_01",
+   "core": "SALVAGE_MAJOLICATAZZA_01",
+   "confidence": "ref",
+   "key": "ID_ITEMNAMES_FANCYPLATE",
+   "name": "Fancy Plate",
+   "table": "ST_ItemNames",
+   "asset": "DA_UIMetaData_Salvage_MajolicaTazza_01.uasset",
+   "alternatives": []
+  },
+  {
+   "class": "DA_Item_Salvage_Mat_ArcCircuitBoard",
+   "core": "SALVAGE_MAT_ARCCIRCUITBOARD",
+   "confidence": "ref",
+   "key": "ID_ITEMNAMES_ARC_CIRCUITRY",
+   "name": "ARC Circuitry",
+   "table": "ST_ItemNames",
+   "asset": "DA_UIMetaData_Salvage_Mat_ArcCircuitBoard.uasset",
+   "alternatives": []
+  },
+  {
+   "class": "DA_Item_Salvage_Mat_ArcMechanism",
+   "core": "SALVAGE_MAT_ARCMECHANISM",
+   "confidence": "ref",
+   "key": "ID_ITEMNAMES_ARC_MOTION_CORE",
+   "name": "ARC Motion Core",
+   "table": "ST_ItemNames",
+   "asset": "DA_UIMetaData_Salvage_Mat_ArcMechanism.uasset",
+   "alternatives": []
+  },
+  {
+   "class": "DA_Item_Salvage_Mat_Intact_Baron_Cloth",
+   "core": "SALVAGE_MAT_INTACT_BARON_CLOTH",
+   "confidence": "ref",
+   "key": "ID_ITEMNAMES_ARC_THERMO_LINING",
+   "name": "ARC Thermo Lining",
+   "table": "ST_ItemNames",
+   "asset": "DA_UIMetaData_Salvage_Mat_Intact_Baron_Cloth.uasset",
+   "alternatives": []
+  },
+  {
+   "class": "DA_Item_Salvage_Mat_Intact_Baron_Ingot",
+   "core": "SALVAGE_MAT_INTACT_BARON_INGOT",
+   "confidence": "ref",
+   "key": "ID_ITEMNAMES_ARC_PERFORMANCE_STEEL",
+   "name": "ARC Performance Steel",
+   "table": "ST_ItemNames",
+   "asset": "DA_UIMetaData_Salvage_Mat_Intact_Baron_Ingot.uasset",
+   "alternatives": []
+  },
+  {
+   "class": "DA_Item_Salvage_Mat_Intact_Baron_Oil",
+   "core": "SALVAGE_MAT_INTACT_BARON_OIL",
+   "confidence": "ref",
+   "key": "ID_ITEMNAMES_ARC_SYNTHETIC_RESIN",
+   "name": "ARC Synthetic Resin",
+   "table": "ST_ItemNames",
+   "asset": "DA_UIMetaData_Salvage_Mat_Intact_Baron_Oil.uasset",
+   "alternatives": []
+  },
+  {
+   "class": "DA_Item_Salvage_Mat_Junk_2",
+   "core": "SALVAGE_MAT_JUNK_2",
+   "confidence": "ref",
+   "key": "ID_ITEMNAMES_EXPIRED_PASTA",
+   "name": "Expired Pasta",
+   "table": "ST_ItemNames",
+   "asset": "DA_UIMetaData_Salvage_Mat_Junk_2.uasset",
+   "alternatives": []
+  },
+  {
+   "class": "DA_Item_Salvage_Mat_Junk_3",
+   "core": "SALVAGE_MAT_JUNK_3",
+   "confidence": "ref",
+   "key": "ID_ITEMNAMES_BLOATED_TUNA_CAN",
+   "name": "Bloated Tuna Can",
+   "table": "ST_ItemNames",
+   "asset": "DA_UIMetaData_Salvage_Mat_Junk_3.uasset",
+   "alternatives": []
+  },
+  {
+   "class": "DA_Item_Salvage_OldBook",
+   "core": "SALVAGE_OLDBOOK",
+   "confidence": "weak",
+   "key": "ID_ITEMDESCRIPTIONS_OLDBOOK",
+   "name": "Battered Paperback",
+   "table": "ST_ItemDescriptions",
+   "asset": "DA_UIMetaData_Salvage_OldBook.uasset",
+   "alternatives": []
+  },
+  {
+   "class": "DA_Item_Salvage_Paint",
+   "core": "SALVAGE_PAINT",
+   "confidence": "ref",
+   "key": "ID_ITEMNAMES_STENCILPARTS",
+   "name": "Stencil Parts",
+   "table": "ST_ItemNames",
+   "asset": "DA_UIMetaData_Salvage_Paint.uasset",
+   "alternatives": []
+  },
+  {
+   "class": "DA_Item_Salvage_Planks",
+   "core": "SALVAGE_PLANKS",
+   "confidence": "ref",
+   "key": "ID_ITEMNAMES_PLANKS",
+   "name": "Planks",
+   "table": "ST_ItemNames",
+   "asset": "DA_UIMetaData_Salvage_Planks.uasset",
+   "alternatives": []
+  },
+  {
+   "class": "DA_Item_Salvage_PopPart",
+   "core": "SALVAGE_POPPART",
+   "confidence": "ref",
+   "key": "ID_ITEMNAMES_POP_PART",
+   "name": "Pop Trigger",
+   "table": "ST_ItemNames",
+   "asset": "DA_UIMetaData_Salvage_PopPart.uasset",
+   "alternatives": []
+  },
+  {
+   "class": "DA_Item_Salvage_PottedPlant",
+   "core": "SALVAGE_POTTEDPLANT",
+   "confidence": "ref",
+   "key": "ID_ITEMNAMES_POTTED_PLANT",
+   "name": "Potted Plant",
+   "table": "ST_ItemNames",
+   "asset": "DA_UIMetaData_Salvage_PottedPlant.uasset",
+   "alternatives": []
+  },
+  {
+   "class": "DA_Item_Salvage_RaiderJournal",
+   "core": "SALVAGE_RAIDERJOURNAL",
+   "confidence": "ref",
+   "key": "ID_ITEMNAMES_RAIDERJOURNAL",
+   "name": "Raider Logbook",
+   "table": "ST_ItemNames",
+   "asset": "DA_UIMetaData_Salvage_RaiderJournal.uasset",
+   "alternatives": []
+  },
+  {
+   "class": "DA_Item_Salvage_RailwayLantern",
+   "core": "SALVAGE_RAILWAYLANTERN",
+   "confidence": "ref",
+   "key": "ID_ITEMNAMES_RAILWAYLANTERN",
+   "name": "Railway Lantern",
+   "table": "ST_ItemNames",
+   "asset": "DA_UIMetaData_Salvage_RailwayLantern.uasset",
+   "alternatives": []
+  },
+  {
+   "class": "DA_Item_Salvage_Sextant",
+   "core": "SALVAGE_SEXTANT",
+   "confidence": "ref",
+   "key": "ID_TRINKET_SEXTANT",
+   "name": "Sextant",
+   "table": "ST_SpecialTrinkets",
+   "asset": "DA_UIMetaData_Salvage_Sextant.uasset",
+   "alternatives": []
+  },
+  {
+   "class": "DA_Item_Salvage_SheetMetal",
+   "core": "SALVAGE_SHEETMETAL",
+   "confidence": "ref",
+   "key": "ID_ITEMNAMES_SHEETMETAL",
+   "name": "Sheet Metal",
+   "table": "ST_ItemNames",
+   "asset": "DA_UIMetaData_Salvage_SheetMetal.uasset",
+   "alternatives": []
+  },
+  {
+   "class": "DA_Item_Salvage_TorchGinger",
+   "core": "SALVAGE_TORCHGINGER",
+   "confidence": "ref",
+   "key": "ID_ITEMNAMES_GREATMULLEIN",
+   "name": "Great Mullein",
+   "table": "ST_ItemNames",
+   "asset": "DA_UIMetaData_Salvage_TorchGinger.uasset",
+   "alternatives": []
+  },
+  {
+   "class": "DA_Item_Salvage_TrainModel",
+   "core": "SALVAGE_TRAINMODEL",
+   "confidence": "ref",
+   "key": "ID_TRINKET_TRAINMODEL",
+   "name": "Train Model",
+   "table": "ST_SpecialTrinkets",
+   "asset": "DA_UIMetaData_Salvage_TrainModel.uasset",
+   "alternatives": []
+  },
+  {
+   "class": "DA_Item_Salvage_Trinket_GarlicPress",
+   "core": "SALVAGE_TRINKET_GARLICPRESS",
+   "confidence": "ref",
+   "key": "ID_ITEMNAMES_GARLIC_PRESS",
+   "name": "Garlic Press",
+   "table": "ST_ItemNames",
+   "asset": "DA_UIMetaData_Salvage_Trinket_GarlicPress.uasset",
+   "alternatives": []
+  },
+  {
+   "class": "DA_Item_Salvage_Trinket_LanceMixTape",
+   "core": "SALVAGE_TRINKET_LANCEMIXTAPE",
+   "confidence": "ref",
+   "key": "ID_ITEMNAMES_LANCE_S_MIXTAPE_5TH_EDITION",
+   "name": "Lance's Mixtape (5th edition)",
+   "table": "ST_ItemNames",
+   "asset": "DA_UIMetaData_Salvage_Trinket_LanceMixTape.uasset",
+   "alternatives": []
+  },
+  {
+   "class": "DA_Item_Salvage_Trinket_RippedSafetyVest",
+   "core": "SALVAGE_TRINKET_RIPPEDSAFETYVEST",
+   "confidence": "ref",
+   "key": "ID_ITEMNAMES_RIPPED_SAFETY_VEST",
+   "name": "Ripped Safety Vest",
+   "table": "ST_ItemNames",
+   "asset": "DA_UIMetaData_Salvage_Trinket_RippedSafetyVest.uasset",
+   "alternatives": []
+  },
+  {
+   "class": "DA_Item_Salvage_Trinket_TornBook",
+   "core": "SALVAGE_TRINKET_TORNBOOK",
+   "confidence": "ref",
+   "key": "ID_ITEMNAMES_TORN_BOOK",
+   "name": "Torn Book",
+   "table": "ST_ItemNames",
+   "asset": "DA_UIMetaData_Salvage_Trinket_TornBook.uasset",
+   "alternatives": []
+  },
+  {
+   "class": "DA_Item_Salvage_VintageSteeringWheel_01",
+   "core": "SALVAGE_VINTAGESTEERINGWHEEL_01",
+   "confidence": "ref",
+   "key": "ID_TRINKET_VINTAGESTEERINGWHEEL",
+   "name": "Vintage Steering Wheel",
+   "table": "ST_SpecialTrinkets",
+   "asset": "DA_UIMetaData_Salvage_VintageSteeringWheel_01.uasset",
+   "alternatives": []
+  },
+  {
+   "class": "DA_Item_SmokeGrenade",
+   "core": "SMOKEGRENADE",
+   "confidence": "ref",
+   "key": "ID_ITEMNAMES_THROWABLES_SMOKE_GRENADE",
+   "name": "Smoke Grenade",
+   "table": "ST_ItemNames_Throwables",
+   "asset": "DA_UIMetaData_SmokeGrenade.uasset",
+   "alternatives": []
+  },
+  {
+   "class": "DA_Item_SnapHook",
+   "core": "SNAPHOOK",
+   "confidence": "ref",
+   "key": "ID_ITEMNAMES_GADGETS_SNAP_HOOK",
+   "name": "Snap Hook",
+   "table": "ST_ItemNames_Gadgets",
+   "asset": "DA_UIMetaData_SnapHook.uasset",
+   "alternatives": []
+  },
+  {
+   "class": "DA_Item_StickyRemoteGrenade",
+   "core": "STICKYREMOTEGRENADE",
+   "confidence": "ref",
+   "key": "ID_ITEMNAMES_THROWABLES_TRIGGER_NADE",
+   "name": "Trigger 'Nade",
+   "table": "ST_ItemNames_Throwables",
+   "asset": "DA_UIMetaData_StickyRemoteGrenade.uasset",
+   "alternatives": []
+  },
+  {
+   "class": "DA_Item_ThrowableDecoy",
+   "core": "THROWABLEDECOY",
+   "confidence": "ref",
+   "key": "ID_ITEMNAMES_THROWABLES_LURE_GRENADE",
+   "name": "Lure Grenade",
+   "table": "ST_ItemNames_Throwables",
+   "asset": "DA_UIMetaData_ThrowableDecoy.uasset",
+   "alternatives": []
+  },
+  {
+   "class": "DA_Item_Throwable_TaggingGrenade",
+   "core": "THROWABLE_TAGGINGGRENADE",
+   "confidence": "ref",
+   "key": "ID_ITEMNAMES_THROWABLES_TAGGING_GRENADE",
+   "name": "Tagging Grenade",
+   "table": "ST_ItemNames_Throwables",
+   "asset": "DA_UIMetaData_Throwable_TaggingGrenade.uasset",
+   "alternatives": []
+  },
+  {
+   "class": "DA_Item_Throwable_TetherGrenade",
+   "core": "THROWABLE_TETHERGRENADE",
+   "confidence": "ref",
+   "key": "ID_ITEMNAMES_THROWABLES_TETHERGRENADE",
+   "name": "Yank Grenade",
+   "table": "ST_ItemNames_Throwables",
+   "asset": "DA_UIMetaData_Throwable_TetherGrenade.uasset",
+   "alternatives": []
+  }
+ ],
+ "containers": [
+  {
+   "class": "BP_SalvageContainer_Crate_M_01_A_C",
+   "core": "SALVAGECONTAINER_CRATE_M_01_A",
+   "confidence": "none",
+   "key": null,
+   "name": null,
+   "table": null,
+   "asset": null,
+   "alternatives": []
+  },
+  {
+   "class": "BP_SalvageContainer_EnemyWreck_03_A_C",
+   "core": "SALVAGECONTAINER_ENEMYWRECK_03_A",
+   "confidence": "none",
+   "key": null,
+   "name": null,
+   "table": null,
+   "asset": null,
+   "alternatives": []
+  },
+  {
+   "class": "BP_SalvageContainer_PracticeRangeCrate_C",
+   "core": "SALVAGECONTAINER_PRACTICERANGECRATE",
+   "confidence": "none",
+   "key": null,
+   "name": null,
+   "table": null,
+   "asset": null,
+   "alternatives": []
+  },
+  {
+   "class": "BP_SalvageContainer_Snowpile_FZT_C",
+   "core": "SALVAGECONTAINER_SNOWPILE_FZT",
+   "confidence": "none",
+   "key": null,
+   "name": null,
+   "table": null,
+   "asset": null,
+   "alternatives": []
+  },
+  {
+   "class": "BP_SocketContainer_AlpineWardrobeDoor_01_A_C",
+   "core": "SOCKETCONTAINER_ALPINEWARDROBEDOOR_01_A",
+   "confidence": "none",
+   "key": null,
+   "name": null,
+   "table": null,
+   "asset": null,
+   "alternatives": []
+  },
+  {
+   "class": "BP_SocketContainer_AnalogDisplay_01_A_C",
+   "core": "SOCKETCONTAINER_ANALOGDISPLAY_01_A",
+   "confidence": "none",
+   "key": null,
+   "name": null,
+   "table": null,
+   "asset": null,
+   "alternatives": []
+  },
+  {
+   "class": "BP_SocketContainer_AntennaSet_01_Lid_01_A_C",
+   "core": "SOCKETCONTAINER_ANTENNASET_01_LID_01_A",
+   "confidence": "none",
+   "key": null,
+   "name": null,
+   "table": null,
+   "asset": null,
+   "alternatives": []
+  },
+  {
+   "class": "BP_SocketContainer_CandleBerries_C",
+   "core": "SOCKETCONTAINER_CANDLEBERRIES",
+   "confidence": "none",
+   "key": null,
+   "name": null,
+   "table": null,
+   "asset": null,
+   "alternatives": []
+  },
+  {
+   "class": "BP_SocketContainer_Cmr_CoffeeMachine_01_A_C",
+   "core": "SOCKETCONTAINER_CMR_COFFEEMACHINE_01_A",
+   "confidence": "none",
+   "key": null,
+   "name": null,
+   "table": null,
+   "asset": null,
+   "alternatives": []
+  },
+  {
+   "class": "BP_SocketContainer_ConsoleChestDrawer_01_A_C",
+   "core": "SOCKETCONTAINER_CONSOLECHESTDRAWER_01_A",
+   "confidence": "none",
+   "key": null,
+   "name": null,
+   "table": null,
+   "asset": null,
+   "alternatives": []
+  },
+  {
+   "class": "BP_SocketContainer_DisplayTimeBoard_02_A_C",
+   "core": "SOCKETCONTAINER_DISPLAYTIMEBOARD_02_A",
+   "confidence": "none",
+   "key": null,
+   "name": null,
+   "table": null,
+   "asset": null,
+   "alternatives": []
+  },
+  {
+   "class": "BP_SocketContainer_FaxMachine_01_A_C",
+   "core": "SOCKETCONTAINER_FAXMACHINE_01_A",
+   "confidence": "none",
+   "key": null,
+   "name": null,
+   "table": null,
+   "asset": null,
+   "alternatives": []
+  },
+  {
+   "class": "BP_SocketContainer_FuelSilo_01_C",
+   "core": "SOCKETCONTAINER_FUELSILO_01",
+   "confidence": "none",
+   "key": null,
+   "name": null,
+   "table": null,
+   "asset": null,
+   "alternatives": []
+  },
+  {
+   "class": "BP_SocketContainer_LargeTicketBooth_Lid_C",
+   "core": "SOCKETCONTAINER_LARGETICKETBOOTH_LID",
+   "confidence": "none",
+   "key": null,
+   "name": null,
+   "table": null,
+   "asset": null,
+   "alternatives": []
+  },
+  {
+   "class": "BP_SocketContainer_PhoneBoothLid_C",
+   "core": "SOCKETCONTAINER_PHONEBOOTHLID",
+   "confidence": "none",
+   "key": null,
+   "name": null,
+   "table": null,
+   "asset": null,
+   "alternatives": []
+  },
+  {
+   "class": "BP_SocketContainer_PowerGenerator_01_A_C",
+   "core": "SOCKETCONTAINER_POWERGENERATOR_01_A",
+   "confidence": "none",
+   "key": null,
+   "name": null,
+   "table": null,
+   "asset": null,
+   "alternatives": []
+  },
+  {
+   "class": "BP_SocketContainer_Rsr_TimeStamp_03_C",
+   "core": "SOCKETCONTAINER_RSR_TIMESTAMP_03",
+   "confidence": "none",
+   "key": null,
+   "name": null,
+   "table": null,
+   "asset": null,
+   "alternatives": []
+  },
+  {
+   "class": "BP_SocketContainer_Sct_SecurityCamera_01_A_C",
+   "core": "SOCKETCONTAINER_SCT_SECURITYCAMERA_01_A",
+   "confidence": "none",
+   "key": null,
+   "name": null,
+   "table": null,
+   "asset": null,
+   "alternatives": []
+  },
+  {
+   "class": "BP_SocketContainer_Signals_Addon_Lid_02_A_C",
+   "core": "SOCKETCONTAINER_SIGNALS_ADDON_LID_02_A",
+   "confidence": "none",
+   "key": null,
+   "name": null,
+   "table": null,
+   "asset": null,
+   "alternatives": []
+  },
+  {
+   "class": "BP_SocketContainer_SupportStructure_Small_01_C",
+   "core": "SOCKETCONTAINER_SUPPORTSTRUCTURE_SMALL_01",
+   "confidence": "none",
+   "key": null,
+   "name": null,
+   "table": null,
+   "asset": null,
+   "alternatives": []
+  },
+  {
+   "class": "BP_SocketContainer_SwitchGearPanel_01_DoorBreach_A_C",
+   "core": "SOCKETCONTAINER_SWITCHGEARPANEL_01_DOORBREACH_A",
+   "confidence": "none",
+   "key": null,
+   "name": null,
+   "table": null,
+   "asset": null,
+   "alternatives": []
+  },
+  {
+   "class": "BP_SocketContainer_TruckScanner_01_Lid_A_C",
+   "core": "SOCKETCONTAINER_TRUCKSCANNER_01_LID_A",
+   "confidence": "none",
+   "key": null,
+   "name": null,
+   "table": null,
+   "asset": null,
+   "alternatives": []
+  },
+  {
+   "class": "BP_SocketContainer_TruckScanner_01_Lid_B_C",
+   "core": "SOCKETCONTAINER_TRUCKSCANNER_01_LID_B",
+   "confidence": "none",
+   "key": null,
+   "name": null,
+   "table": null,
+   "asset": null,
+   "alternatives": []
+  },
+  {
+   "class": "BP_SocketContainer_VendingMachineDoor_C",
+   "core": "SOCKETCONTAINER_VENDINGMACHINEDOOR",
+   "confidence": "none",
+   "key": null,
+   "name": null,
+   "table": null,
+   "asset": null,
+   "alternatives": []
+  },
+  {
+   "class": "BP_SocketContainer_VenetianDrawer_01_A_C",
+   "core": "SOCKETCONTAINER_VENETIANDRAWER_01_A",
+   "confidence": "none",
+   "key": null,
+   "name": null,
+   "table": null,
+   "asset": null,
+   "alternatives": []
+  },
+  {
+   "class": "BP_SocketContainer_VentMachineLarge_02_A_C",
+   "core": "SOCKETCONTAINER_VENTMACHINELARGE_02_A",
+   "confidence": "none",
+   "key": null,
+   "name": null,
+   "table": null,
+   "asset": null,
+   "alternatives": []
+  },
+  {
+   "class": "BP_SocketContainer_Vent_03_A_C",
+   "core": "SOCKETCONTAINER_VENT_03_A",
+   "confidence": "none",
+   "key": null,
+   "name": null,
+   "table": null,
+   "asset": null,
+   "alternatives": []
+  },
+  {
+   "class": "BP_SocketContainer_Vent_03_A_fzt_C",
+   "core": "SOCKETCONTAINER_VENT_03_A_FZT",
+   "confidence": "none",
+   "key": null,
+   "name": null,
+   "table": null,
+   "asset": null,
+   "alternatives": []
+  },
+  {
+   "class": "BP_SocketContainer_WasabiPanel_C",
+   "core": "SOCKETCONTAINER_WASABIPANEL",
+   "confidence": "none",
+   "key": null,
+   "name": null,
+   "table": null,
+   "asset": null,
+   "alternatives": []
+  }
+ ],
+ "bots": [
+  {
+   "class": "C_Peppermint_C",
+   "core": "PEPPERMINT",
+   "confidence": "ref",
+   "key": "ID_ENEMY_PEPPERMINT_NAME",
+   "name": "Queen",
+   "table": "ST_Enemy",
+   "asset": "DA_EnemyMetaData_Peppermint.uasset",
+   "alternatives": []
+  }
+ ]
+}

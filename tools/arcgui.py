@@ -44,6 +44,7 @@ from arcpak.mapnames import map_names
 from i18n import LANGUAGES, set_language, tr
 from audio_tab import AudioTab, PlayWorker, play_line
 from models_tab import ModelsTab
+from texts_tab import TextsTab
 from textures_tab import ImageWorker, TexturesTab
 
 def dauer_text(sek: float) -> str:
@@ -539,6 +540,8 @@ class MainWindow(QMainWindow):
         self.tabs.addTab(self.audio_tab, tr("Audio"))
         self.textures_tab = TexturesTab(self, state.get("textures"))
         self.tabs.addTab(self.textures_tab, tr("Texturen"))
+        self.texts_tab = TextsTab(self, state.get("texts"))
+        self.tabs.addTab(self.texts_tab, tr("Texte"))
         self.tabs.currentChanged.connect(self.tab_shown)
         self.tabs.addTab(self.make_inventory_tab(), tr("Bestand"))
         self.status = self.statusBar()
@@ -547,7 +550,7 @@ class MainWindow(QMainWindow):
     def tab_shown(self, index):
         """Tabs load their (heavy) catalogue in a background thread the first time they appear."""
         w = self.tabs.widget(index)
-        for tab in (self.models_tab, self.audio_tab, self.textures_tab):
+        for tab in (self.models_tab, self.audio_tab, self.textures_tab, self.texts_tab):
             if w is tab:
                 tab.ensure_loaded()
 
@@ -747,8 +750,9 @@ class MainWindow(QMainWindow):
                            "entfernt Himmel, Kulissen, Umland")
         self.opt_area = cb("Spielbereich einzeichnen (grüner Teppich + Zaun)", False,
                            "begehbare Fläche als halbtransparente Markierung")
-        self.opt_leaves = cb("Baumblätter entfernen", True,
-                             "Sektionen mit Branch/Leaf/Foliage/Needle-Material; Stämme bleiben")
+        self.opt_leaves = cb("Baumblätter, Gras und Büsche entfernen", True,
+                             "Blatt-Sektionen (Branch/Leaf/Foliage/Needle) und Bodenbewuchs (Gras, Büsche, "
+                             "Unkraut, Ranken, Zweige); Stämme bleiben")
         self.opt_effects = cb("Effekt-Meshes entfernen (Rauch, Lichtstrahlen, Laub-Partikel)", True,
                               "Meshes aus /Game/Pioneer/Effects/ — flache Gitter, die erst das VFX-Material "
                               "im Spiel zu Rauch/Licht macht; ohne Material große sinnlose Wände "
@@ -1054,10 +1058,12 @@ class MainWindow(QMainWindow):
             QMessageBox.information(self, tr("Karten"), tr("Es läuft schon ein Export — Log beobachten."))
             return
         state = {"containers": self.containers, "models": self.models_tab.state(),
-                 "audio": self.audio_tab.state(), "textures": self.textures_tab.state()}
+                 "audio": self.audio_tab.state(), "textures": self.textures_tab.state(),
+                 "texts": self.texts_tab.state()}
         self.models_tab.release()
         self.audio_tab.release()
         self.textures_tab.release()
+        self.texts_tab.release()
         win = MainWindow(state)
         win.setGeometry(self.geometry())
         win.show()

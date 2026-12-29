@@ -272,22 +272,17 @@ class UnversionedHeader:
                  "has_non_zero", "has_values")
 
     def __init__(self, data: bytes, pos: int):
-        self.fragments = []
+        self.fragments = []                       # tuples (skip, has_zero, is_last, value_num)
         while True:
             f, = struct.unpack_from("<H", data, pos)
             pos += 2
-            self.fragments.append({
-                "skip": f & 0x7F,
-                "has_zero": bool(f & 0x80),
-                "is_last": bool(f & 0x100),
-                "value_num": f >> 9,
-            })
+            self.fragments.append((f & 0x7F, bool(f & 0x80), bool(f & 0x100), f >> 9))
             if f & 0x100:
                 break
 
         # only values of HasAnyZeroes fragments are tracked in the zero mask
-        self.zero_mask_num = sum(fr["value_num"] for fr in self.fragments if fr["has_zero"])
-        self.unmasked_num = sum(fr["value_num"] for fr in self.fragments if not fr["has_zero"])
+        self.zero_mask_num = sum(fr[3] for fr in self.fragments if fr[1])
+        self.unmasked_num = sum(fr[3] for fr in self.fragments if not fr[1])
 
         self.zero_mask, pos = _read_mask(data, pos, self.zero_mask_num)
         self.has_non_zero = self.unmasked_num > 0 or any(b == 0 for b in self.zero_mask)
@@ -336,25 +331,28 @@ class FIterator:
         return self.h.fragments[self.frag_i]
 
     def _skip(self):
-        self.schema += self._cur()["skip"]
-        while self._cur()["value_num"] == 0:
-            if self._cur()["is_last"]:
+        fr = self._cur()
+        self.schema += fr[0]
+        while fr[3] == 0:
+            if fr[2]:
                 raise UnversionedError("last fragment reached inside Skip()")
             self.frag_i += 1
-            self.schema += self._cur()["skip"]
-        self.remaining = self._cur()["value_num"]
+            fr = self._cur()
+            self.schema += fr[0]
+        self.remaining = fr[3]
 
     def _is_non_zero(self) -> bool:
-        cur = self._cur()
-        return (not cur["has_zero"]) or self.h.zero_mask[self.zero_i] == 0
+        fr = self._cur()
+        return (not fr[1]) or self.h.zero_mask[self.zero_i] == 0
 
     def _move_next(self) -> bool:
+        fr = self._cur()
         self.schema += 1
         self.remaining -= 1
-        if self._cur()["has_zero"]:
+        if fr[1]:
             self.zero_i += 1
         if self.remaining == 0:
-            if self._cur()["is_last"]:
+            if fr[2]:
                 return False
             self.frag_i += 1
             self._skip()
@@ -370,6 +368,41 @@ class FIterator:
             yield self.schema, self._is_non_zero()
             if not self._move_next():
                 return
+
+    def iter_values(self):
+        """Same (schema_index, is_non_zero) sequence as __iter__, but with the
+        generator protocol and per-call dict lookups inlined into one tight loop.
+        read_unversioned uses this: it is the only consumer of FIterator."""
+        h = self.h
+        if not h.has_values:
+            return
+        frags = h.fragments
+        zmask = h.zero_mask
+        frag_i = self.frag_i
+        zero_i = self.zero_i
+        schema = self.schema
+        remaining = self.remaining
+        while True:
+            fr = frags[frag_i]
+            # is_non_zero: no has_zero fragment, or the zero-mask bit says non-zero
+            yield schema, ((not fr[1]) or zmask[zero_i] == 0)
+            schema += 1
+            remaining -= 1
+            if fr[1]:
+                zero_i += 1
+            if remaining == 0:
+                if fr[2]:
+                    return
+                frag_i += 1
+                fr = frags[frag_i]
+                schema += fr[0]
+                while fr[3] == 0:
+                    if fr[2]:
+                        raise UnversionedError("last fragment reached inside Skip()")
+                    frag_i += 1
+                    fr = frags[frag_i]
+                    schema += fr[0]
+                remaining = fr[3]
 
     def count_values(self) -> int:
         return sum(1 for _ in self)

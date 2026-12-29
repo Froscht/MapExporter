@@ -18,7 +18,7 @@ import unittest
 
 HERE = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(HERE))          # the tools scripts run with the repo root on sys.path
-STEP_MODULES = ("arcpak.placements", "arcpak.playarea", "arcpak.mapglb")
+STEP_MODULES = ("arcpak.placements", "arcpak.playarea", "arcpak.mapglb", "arcpak.meshcache")
 
 
 def _run_py(code: str) -> subprocess.CompletedProcess:
@@ -114,7 +114,8 @@ class TestStepApi(unittest.TestCase):
 
     def test_missing_map_argument_is_a_clean_error(self):
         """A bare `mapexport.py glb` must print usage instead of raising StopIteration."""
-        for mod, argv in (("arcpak.mapglb", []), ("arcpak.placements", []), ("arcpak.playarea", [])):
+        for mod, argv in (("arcpak.mapglb", []), ("arcpak.placements", []), ("arcpak.playarea", []),
+                          ("arcpak.meshcache", [])):
             with self.subTest(mod=mod):
                 m = importlib.import_module(mod)
                 with self.assertRaises(SystemExit) as cm:
@@ -166,6 +167,78 @@ class TestPureHelpers(unittest.TestCase):
         self.assertFalse(ok)
         self.assertAlmostEqual(do, 500.0)
 
+    def test_string_table_namespace_may_be_uppercase(self):
+        """Cooked FStringTables store the UPPER-CASE namespace (ST_ItemNames -> ST_ITEMNAMES);
+        a parser that only tries the file name silently returns an empty table."""
+        import struct
+        from arcpak.mapnames import parse_string_table
+        def s(x): return struct.pack("<i", len(x) + 1) + x.encode() + b"\x00"
+        def blob(ns, entries):
+            d = s("SomeOtherTable") + b"\x08\x00\x00\x00"
+            d += s(ns) + struct.pack("<i", len(entries))
+            for k, v in entries: d += s(k) + s(v)
+            return d
+        upper = blob("ST_ITEMNAMES", [("ID_X", "Xylophone")])
+        self.assertEqual(parse_string_table(upper, "ST_ItemNames"), {"ID_X": "Xylophone"})
+        lower = blob("ST_LOCATION", [("ID_Y", "Yolky")])
+        self.assertEqual(parse_string_table(lower, "ST_Location"), {"ID_Y": "Yolky"})
+        self.assertEqual(parse_string_table(b"nothing here", "ST_ItemNames"), {})
+
+    def test_text_export_joins_locres_by_namespace(self):
+        """texte export: source text from the string table, one column per culture from
+        Game.locres keyed by the table's (upper-case) namespace; gaps stay empty, no fallback."""
+        import csv, os, struct, tempfile
+        from arcpak.mapnames import parse_locres
+        from arcpak.texts import culture_order, rows, write_table
+        def s(x): return struct.pack("<i", len(x) + 1) + x.encode() + b"\x00"
+        # locres v0 (no magic): u32 namespaces, FString ns, u32 keys, (FString key, u32 hash, FString text)*
+        de = parse_locres(struct.pack("<I", 1) + s("ST_ITEMNAMES") + struct.pack("<I", 1)
+                          + s("ID_GUN") + struct.pack("<I", 0) + s("Gewehr"))
+        self.assertEqual(de, {("ST_ITEMNAMES", "ID_GUN"): "Gewehr"})
+        order = culture_order({"zz": {}, "de": de, "ja": {}})
+        self.assertEqual(order, ["de", "ja", "zz"])          # GUI order first, unknown after
+        r = rows("ST_ITEMNAMES", "ST_ItemNames", {"ID_GUN": "Rifle", "ID_X": "X"},
+                 {"de": de}, order)
+        self.assertEqual(r[0], {"key": "ID_GUN", "quelle": "Rifle", "de": "Gewehr", "ja": "", "zz": ""})
+        self.assertEqual(r[1]["de"], "")
+        with tempfile.TemporaryDirectory() as d:
+            p = write_table(os.path.join(d, "t.csv"), r, ["key", "quelle"] + order, "csv")
+            with open(p, encoding="utf-8-sig", newline="") as f:
+                self.assertEqual(next(csv.DictReader(f))["de"], "Gewehr")
+
+    def test_locres_found_without_pak_index(self):
+        """ARC's pak index is not decryptable with the data AES key: the .locres are found by
+        walking the in-data FPakEntry headers (across zero alignment padding) and named via the
+        .locmeta culture list that sits inside its group. No .locmeta with a matching count ->
+        the group is skipped, not guessed."""
+        import os, struct, tempfile
+        from arcpak import mapnames
+        from arcpak.pakfile import PAK_MAGIC, PakFile
+        def s(x): return struct.pack("<i", len(x) + 1) + x.encode() + b"\x00"
+        def locres(text):   # v1: body with string index, string array at the end
+            body = struct.pack("<I", 1) + s("ST_X") + struct.pack("<I", 1) + s("ID") + struct.pack("<Ii", 0, 0)
+            head = mapnames.LOCRES_MAGIC + b"\x01"
+            return head + struct.pack("<q", len(head) + 8 + len(body)) + body + struct.pack("<i", 1) + s(text)
+        meta = mapnames.LOCMETA_MAGIC + b"\x02" + s("en") + s("en/Game.locres") + struct.pack("<i", 2) + s("de") + s("en")
+        engine_meta = mapnames.LOCMETA_MAGIC + b"\x02" + s("en") + s("en/Engine.locres") + struct.pack("<i", 3) + s("ar") + s("de") + s("en")
+        blob = b""
+        for data in (locres("Gewehr"), meta, locres("Rifle"), b"other file", engine_meta):
+            blob += struct.pack("<QQQI", 0, len(data), len(data), 0) + bytes(20) + b"\x00" + bytes(4) + data
+            blob += bytes(-len(blob) % 4096)              # alignment padding like the real paks
+        index_offset = len(blob)
+        blob += os.urandom(64)                            # "index" that cannot be parsed
+        blob += bytes(16) + b"\x00" + struct.pack("<IIQQ", PAK_MAGIC, 12, index_offset, 64) + bytes(20)
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "test.pak")
+            with open(path, "wb") as f:
+                f.write(blob)
+            pk = PakFile(path)
+            self.assertEqual(len(list(pk.scan_entries())), 5)
+            out = {}
+            mapnames._locres_by_scan(pk, out, None)
+            pk.close()
+        self.assertEqual(out, {"de": {("ST_X", "ID"): "Gewehr"}, "en": {("ST_X", "ID"): "Rifle"}})
+
     def test_gltf_axis_convention(self):
         """UE cm left-handed Z-up -> glTF m right-handed Y-up: (x, z, y) * 0.01. Do not "fix" this."""
         from arcpak.uetransform import to_gltf_matrix
@@ -176,6 +249,56 @@ class TestPureHelpers(unittest.TestCase):
         self.assertAlmostEqual(flat[12], 1.0)
         self.assertAlmostEqual(flat[13], 3.0)
         self.assertAlmostEqual(flat[14], 2.0)
+
+
+    def test_meshcache_returns_to_ue_world_space(self):
+        """meshcache must undo the glTF convention exactly: node matrix baked in, (x, z, y) · 100,
+        landscape in its own mesh, door nodes dropped (NewESP reads POSITION as UE cm, Z up)."""
+        import json, struct, tempfile
+        import numpy as np
+        from arcpak import meshcache
+        from arcpak.gltf import GlbBuilder
+        from arcpak.uetransform import to_gltf_matrix
+        tri = [[0.0, 0.0, 0.0], [100.0, 0.0, 0.0], [0.0, 200.0, 0.0]]       # UE cm, local
+        rot_z90 = [[0.0, -1.0, 0.0, 1000.0], [1.0, 0.0, 0.0, 2000.0], [0.0, 0.0, 1.0, 300.0], [0, 0, 0, 1.0]]
+        with tempfile.TemporaryDirectory() as d:
+            b = GlbBuilder()
+            m = b.add_mesh("SM_Wall", tri, [0, 1, 2], [(0, 0, 1, 0, 2)])
+            b.add_node(m, name="Wall", matrix=to_gltf_matrix(rot_z90))
+            b.add_node(m, name="DynamicDoor1", matrix=to_gltf_matrix(rot_z90))
+            ls = b.add_mesh("Landscape X", tri, [0, 1, 2], [(0, 0, 1, 0, 2)])
+            b.add_node(ls, name="Landscape X")
+            src = os.path.join(d, "X.glb")
+            b.write(src)
+            out = meshcache.run("X", quelle=src, ziel=d)
+            with open(out, "rb") as f:
+                raw = f.read()
+            jl = struct.unpack_from("<I", raw, 12)[0]
+            j = json.loads(raw[20:20 + jl])
+            binary = raw[20 + jl + 8:]
+            self.assertEqual([x["name"] for x in j["meshes"]], ["static", "landscape"])
+            self.assertTrue(all(set(n) == {"mesh"} for n in j["nodes"]))    # no node transforms left
+
+            def pos(mesh):
+                a = j["accessors"][j["meshes"][mesh]["primitives"][0]["attributes"]["POSITION"]]
+                v = j["bufferViews"][a["bufferView"]]
+                return np.frombuffer(binary, "<f4", a["count"] * 3, v["byteOffset"]).reshape(-1, 3)
+            expect = np.array([[1000, 2000, 300], [1000, 2100, 300], [800, 2000, 300]], float)
+            np.testing.assert_allclose(pos(0), expect, atol=1e-3)        # one wall, door skipped
+            np.testing.assert_allclose(pos(1), tri, atol=1e-3)
+
+    def test_meshcache_keeps_static_parts_named_door(self):
+        """Only door/hatch leaves are movable; socket suffixes (…_WIN_DOOR_A), frames and closed doors stay."""
+        from arcpak.meshcache import is_movable
+        for node, mesh in [("DynamicDoor1", "SM_Cmr_Subway_01_Barrier_03_A"), ("DoorLeft_Inner", "SM_Wrh_Door_01_Door_A"),
+                           ("HatchMesh", "SM_SupplyStationColony_01_Hatch_A"), ("SM_Res_Door_04_A", "SM_Res_Door_04_A")]:
+            self.assertTrue(is_movable(node, mesh), node)
+        for node, mesh in [("SM_Res_Balconet_01_A_WIN_DOOR_A_1", "SM_Res_Balconet_01_A"),
+                           ("SM_Res_DoorFrame_05_A_INT_DOOR", "SM_Res_DoorFrame_05_A"),
+                           ("SM_Res_DoorClosed_01_A_SHUTTER", "SM_Res_DoorClosed_01_A"), ("Wall", "SM_Wall"),
+                           ("SM_Wrh_Door_01_x300z325_Frame_A", "SM_Wrh_Door_01_x300z325_Frame_A"),
+                           ("SM_Rsr_WallInt_01_x400z400_DoorDL_A", "SM_Rsr_WallInt_01_x400z400_DoorDL_A")]:
+            self.assertFalse(is_movable(node, mesh), node)
 
 
 class TestAudioLayer(unittest.TestCase):

@@ -15,7 +15,7 @@ import os
 import sys
 from pathlib import Path
 
-CLI_STEPS = {"placements", "playarea", "glb", "audio", "textures", "modelle", "all", "karte"}
+CLI_STEPS = {"placements", "playarea", "glb", "audio", "textures", "modelle", "texte", "all", "karte"}
 
 
 def _attach_console():

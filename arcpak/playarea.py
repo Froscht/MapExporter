@@ -38,7 +38,7 @@ import sys, os, json, struct, collections, math
 from .config import APP_DIR
 HERE = str(APP_DIR)            # writable root (repo, or the folder of MapExporter.exe)
 import numpy as np
-from . import game, iostore, mesh, uetransform as ut, zen
+from . import crypto, game, iostore, mesh, uetransform as ut, zen
 from .config import report_progress
 
 EXIT_KEIN_SPIELBEREICH = 3       # the GUI then skips this step and exports without cropping
@@ -183,7 +183,14 @@ def run(filter_sub, out=None, cell=100.0, strikt=False, hang=44.765, seed=None, 
 def _run():
     idx = iostore.path_index(game.C, exts=(".umap",))
     cells = sorted(p for p in idx if FILTER in p)
-    vols, starts, limiters, terr = [], [], [], {}
+    vols, starts, limiters = [], [], []
+    # Terrain: dense 2-D height grid over the landscape quad lattice, with ("_offx", "_offy")
+    # mapping world quad index -> array index (the grid is shifted for negative quads). The
+    # former per-quad dict is the same data, but the grid makes the bilinear ground() and the
+    # vectorized G-fill cheap.
+    H = np.zeros((1, 1))
+    mask = np.zeros((1, 1), bool)
+    terr = {"_H": H, "_m": mask, "_offx": 0, "_offy": 0}
     for n_zelle, p in enumerate(cells):
         report_progress(n_zelle, len(cells))
         c, ci = idx[p][0]
@@ -191,7 +198,7 @@ def _run():
         pkg = zen.parse_uasset(raw, global_names=game.GN)
         cnt["Zellen"] += 1
         comps = mesh.components(raw, pkg, game.smap, game.read_unversioned, fields=T.fields)
-        if comps and all(cp["heights"] for cp in comps):
+        if comps and all(cp["heights"] is not None for cp in comps):
             # Root per cell via the AttachParent chain (BuriedCity: 96 proxy cells, each with its own
             # root, scale (100,100,250)); key = world quad so that neighbouring cells line up.
             root, sc = landscape_root(raw, pkg, comps)
@@ -199,11 +206,31 @@ def _run():
             if terr.get("_s", sc[0]) != sc[0]:
                 raise SystemExit(f"FEHLER: Landscape-Skala uneinheitlich {terr['_s']} / {sc[0]}")
             for cp in comps:
-                rx, ry = cp["rel"]
                 q = cp["q"]
-                for y in range(q):
-                    for x in range(q):
-                        terr[(ox + rx + x, oy + ry + y)] = root[2] + (cp["heights"][y * q + x] - 32768) / 128.0 * sc[2]
+                r0, c0 = oy + cp["rel"][1], ox + cp["rel"][0]
+                z = root[2] + (cp["heights"].reshape(q, q) - 32768) / 128.0 * sc[2]
+                offx, offy = terr["_offx"], terr["_offy"]
+                a0, a1 = r0 + offy, c0 + offx
+                if a0 < 0 or a1 < 0:                      # shift the lattice to non-negative indices
+                    sh = (max(0, -a0), max(0, -a1))
+                    H2 = np.zeros((H.shape[0] + sh[0], H.shape[1] + sh[1]))
+                    H2[sh[0]:, sh[1]:] = H
+                    M2 = np.zeros(H2.shape, bool)
+                    M2[sh[0]:, sh[1]:] = mask
+                    H, mask = H2, M2
+                    terr["_offy"] += sh[0]
+                    terr["_offx"] += sh[1]
+                    a0, a1 = a0 + sh[0], a1 + sh[1]   # 0 for the negative axis, unchanged for the other
+                grow = (max(H.shape[0], a0 + q), max(H.shape[1], a1 + q))
+                if grow != H.shape:                        # zero-pad right/bottom
+                    H2 = np.zeros(grow)
+                    H2[:H.shape[0], :H.shape[1]] = H
+                    M2 = np.zeros(grow, bool)
+                    M2[:H.shape[0], :H.shape[1]] = mask
+                    H, mask = H2, M2
+                H[a0:a0 + q, a1:a1 + q] = z                # cells never overlap: plain slice is safe
+                mask[a0:a0 + q, a1:a1 + q] = True
+                terr["_H"], terr["_m"] = H, mask
             rest = (root[0] - ox * sc[0], root[1] - oy * sc[1], 0.0)   # root offset below one quad
             if "_root" in terr and max(abs(terr["_root"][k] - rest[k]) for k in (0, 1)) > 1e-3:
                 raise SystemExit(f"FEHLER: Landscape-Wurzeln nicht im gemeinsamen Quad-Raster {terr['_root']} / {rest}")
@@ -269,11 +296,16 @@ def _run():
         r, s = terr["_root"], terr["_s"]
         qx, qy = (x - r[0]) / s, (y - r[1]) / s
         x0, y0 = math.floor(qx), math.floor(qy)
-        h = [terr.get((x0 + dx, y0 + dy)) for dy in (0, 1) for dx in (0, 1)]
-        if None in h:
+        # dense quad grid: (y0, x0) is h[0] of the former dict bilinear
+        i0, j0 = x0 + terr["_offx"], y0 + terr["_offy"]
+        if not (0 <= i0 < mask.shape[1] - 1 and 0 <= j0 < mask.shape[0] - 1):
             return None
+        if not mask[j0:j0 + 2, i0:i0 + 2].all():
+            return None
+        h0, h1 = H[j0, i0], H[j0, i0 + 1]
+        h2, h3 = H[j0 + 1, i0], H[j0 + 1, i0 + 1]
         fx, fy = qx - x0, qy - y0
-        return (h[0] * (1 - fx) + h[1] * fx) * (1 - fy) + (h[2] * (1 - fx) + h[3] * fx) * fy
+        return (h0 * (1 - fx) + h1 * fx) * (1 - fy) + (h2 * (1 - fx) + h3 * fx) * fy
 
     # grid over the bbox of the BlockingVolumes
     bl = [v for v in vols if v["class"] == "BlockingVolume"]
@@ -288,11 +320,28 @@ def _run():
     nx = int(math.ceil((allv[:, 0].max() - x0) / CELL)); ny = int(math.ceil((allv[:, 1].max() - y0) / CELL))
     xs = x0 + (np.arange(nx) + 0.5) * CELL; ys = y0 + (np.arange(ny) + 0.5) * CELL
     G = np.full((ny, nx), np.nan)
-    for j, y in enumerate(ys):
-        for i, x in enumerate(xs):
-            g = ground(x, y)
-            if g is not None:
-                G[j, i] = g
+    # vectorized bilinear fill over the quad lattice; a missing corner quad stays NaN,
+    # exactly like the former dict lookup returning None
+    if "_root" in terr:
+        r, s = terr["_root"], terr["_s"]
+        qx, qy = (xs - r[0]) / s, (ys - r[1]) / s
+        i0 = np.floor(qx).astype(int) + terr["_offx"]
+        j0 = np.floor(qy).astype(int) + terr["_offy"]
+        col = (i0 >= 0) & (i0 < mask.shape[1] - 1)
+        row = (j0 >= 0) & (j0 < mask.shape[0] - 1)
+        inb = row[:, None] & col[None, :]
+        if inb.any():
+            # inb.any() ⇒ both mask dimensions ≥ 2, so clipping to shape-2 is safe
+            ii = np.clip(i0, 0, mask.shape[1] - 2)[None, :]
+            jj = np.clip(j0, 0, mask.shape[0] - 2)[:, None]
+            fx = (qx - np.floor(qx))[None, :]
+            fy = (qy - np.floor(qy))[:, None]
+            h00 = np.where(mask[jj, ii], H[jj, ii], np.nan)
+            h10 = np.where(mask[jj, ii + 1], H[jj, ii + 1], np.nan)
+            h01 = np.where(mask[jj + 1, ii], H[jj + 1, ii], np.nan)
+            h11 = np.where(mask[jj + 1, ii + 1], H[jj + 1, ii + 1], np.nan)
+            G = ((h00 * (1 - fx) + h10 * fx) * (1 - fy) + (h01 * (1 - fx) + h11 * fx) * fy)
+            G[~inb] = np.nan
     cnt["Raster-Zellen"] = nx * ny
     cnt["Raster-Zellen mit Terrain"] = int(np.isfinite(G).sum())
     X, Y = np.meshgrid(xs, ys)
@@ -354,20 +403,30 @@ def _run():
     si, sj = int((seed[0] - x0) // CELL), int((seed[1] - y0) // CELL)
     if not (0 <= si < nx and 0 <= sj < ny) or blocked[sj, si]:
         kein_spielbereich(f"Startzelle außerhalb/gesperrt: {seed}")
-    reach = np.zeros((ny, nx), bool)
-    reach[sj, si] = True
-    stack = [(sj, si)]
     step = CELL * math.tan(math.radians(HANG)) + 45.0 if HANG is not None else None
-    while stack:
-        j, i = stack.pop()
-        for dj, di in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-            a, b = j + dj, i + di
-            if 0 <= a < ny and 0 <= b < nx and not reach[a, b] and not blocked[a, b]:
-                if step is not None and abs(G[a, b] - G[j, i]) > step:   # NaN comparison → False
-                    cnt["Hangregel: Übergänge gesperrt"] += 1
-                    continue
-                reach[a, b] = True
-                stack.append((a, b))
+    # The C kernel (playarea_flood_fill) mirrors this DFS exactly — same pop order, so the
+    # pop-order-dependent slope counter is identical. Python fallback for an old kernel.
+    reach_u8 = np.zeros((ny, nx), np.uint8)
+    ff = crypto.flood_fill_c(blocked.astype(np.uint8), G, ny, nx, si, sj, step, reach_u8)
+    if ff is not None:
+        # only set when > 0 — the python path below creates the key via cnt += 1, so a zero
+        # slope count must NOT add a key (stats go into the playarea JSON)
+        if ff[1]:
+            cnt["Hangregel: Übergänge gesperrt"] = ff[1]
+    else:
+        reach_u8[sj, si] = 1
+        stack = [(sj, si)]
+        while stack:
+            j, i = stack.pop()
+            for dj, di in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                a, b = j + dj, i + di
+                if 0 <= a < ny and 0 <= b < nx and not reach_u8[a, b] and not blocked[a, b]:
+                    if step is not None and abs(G[a, b] - G[j, i]) > step:   # NaN comparison → False
+                        cnt["Hangregel: Übergänge gesperrt"] += 1
+                        continue
+                    reach_u8[a, b] = 1
+                    stack.append((a, b))
+    reach = reach_u8.astype(bool)
     cnt["erreichbare Zellen"] = int(reach.sum())
     dump = DUMP
     if dump:                                   # diagnostics: grid as npz
@@ -383,18 +442,18 @@ def _run():
     # Outline: directed cell edges (reachable cell on the left), chained into loops
     R = np.pad(reach, 1)
     nxt = {}
-    edges = []
     # Cell (j, i) of the padded grid covers corners x ∈ [i, i+1], y ∈ [j, j+1];
     # edges are directed so the reachable cell lies on the LEFT (outer boundary
     # counter-clockwise, area > 0; islands clockwise, area < 0)
-    for j in range(R.shape[0] - 1):
-        for i in range(R.shape[1] - 1):
-            a, b = R[j, i], R[j, i + 1]       # vertical edge x = i+1, y j..j+1
-            if a != b:
-                edges.append(((i + 1, j), (i + 1, j + 1)) if a else ((i + 1, j + 1), (i + 1, j)))
-            a, b = R[j, i], R[j + 1, i]       # horizontal edge y = j+1, x i..i+1
-            if a != b:
-                edges.append(((i + 1, j + 1), (i, j + 1)) if a else ((i, j + 1), (i + 1, j + 1)))
+    V = R[:-1, :-1] != R[:-1, 1:]
+    Hm = R[:-1, :-1] != R[1:, :-1]
+    j, i = np.nonzero(V | Hm)                      # boundary cells, row-major
+    edges = []
+    for j, i in zip(j.tolist(), i.tolist()):
+        if V[j, i]:
+            edges.append(((i + 1, j), (i + 1, j + 1)) if R[j, i] else ((i + 1, j + 1), (i + 1, j)))
+        if Hm[j, i]:
+            edges.append(((i + 1, j + 1), (i, j + 1)) if R[j, i] else ((i, j + 1), (i + 1, j + 1)))
     for s, t in edges:
         nxt.setdefault(s, []).append(t)
     loops = []

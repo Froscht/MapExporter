@@ -32,6 +32,8 @@ def _ror(x, n):
 
 def compress(chaining, block_words, counter, block_len, flags):
     """Blake3 compression function. chaining: 8 u32, block_words: 16 u32 -> 16 u32."""
+    if _COMPRESS is not None:
+        return _COMPRESS(chaining, block_words, counter, block_len, flags)
     st = list(chaining) + IV[:4] + [counter & M32, (counter >> 32) & M32, block_len & M32, flags & M32]
     m = list(block_words)
 
@@ -103,13 +105,18 @@ def _load_kernel():
     win = sys.platform == "win32"
     so = here / ("theia_kern.dll" if win else "theia_kern.so")
     src = here / "theia.c"
-    if not so.exists() and src.exists():
-        cmd = (["gcc", "-O2", "-shared", "-o", str(so), str(src)] if win else
-               ["cc", "-O2", "-shared", "-fPIC", "-o", str(so), str(src)])
-        try:
-            subprocess.run(cmd, check=True, capture_output=True)
-        except Exception:
-            return None
+    # Rebuild when theia.c is newer than the .so/.dll (dev trees; the Nuitka-bundled kernel
+    # is read-only and never rebuilt) so a newly added export (e.g. playarea_flood_fill) is
+    # picked up instead of missing from a stale binary.
+    if src.exists() and (not so.exists() or src.stat().st_mtime > so.stat().st_mtime):
+        if not (so.parent.is_dir() and so.exists() and not os.access(str(so), os.W_OK)):
+            cmd = (["gcc", "-O2", "-shared", "-o", str(so), str(src)] if win else
+                   ["cc", "-O2", "-shared", "-fPIC", "-o", str(so), str(src)])
+            try:
+                subprocess.run(cmd, check=True, capture_output=True)
+            except Exception:
+                if not so.exists():
+                    return None, None, None
     if so.exists():
         try:
             lib = ctypes.CDLL(str(so))
@@ -117,13 +124,69 @@ def _load_kernel():
             fn.restype = None
             fn.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.POINTER(ctypes.c_uint32),
                            ctypes.c_uint32, ctypes.c_int, ctypes.c_int]
-            return fn
+            return fn, _make_compressor(lib), _make_floodfill(lib)
         except Exception:
-            return None
-    return None
+            return None, None, None
+    return None, None, None
 
 
-_KERNEL = _load_kernel()
+def _make_compressor(lib):
+    """ctypes wrapper for theia_compress16 (bit-identical to compress()); None if the kernel
+    predates the export (the pure-Python compress() stays the fallback)."""
+    try:
+        fn = lib.theia_compress16
+    except Exception:
+        return None
+    fn.restype = None
+    fn.argtypes = [ctypes.POINTER(ctypes.c_uint32), ctypes.POINTER(ctypes.c_uint32),
+                   ctypes.c_uint64, ctypes.c_uint32, ctypes.c_uint32, ctypes.POINTER(ctypes.c_uint32)]
+    w8 = ctypes.c_uint32 * 8
+    w16 = ctypes.c_uint32 * 16
+
+    def call(chaining, block_words, counter, block_len, flags):
+        out = w16()
+        fn(w8(*chaining), w16(*block_words), counter, block_len, flags, out)
+        return list(out)
+    return call
+
+
+def _make_floodfill(lib):
+    """ctypes wrapper for playarea_flood_fill (bit-identical to the Python DFS in
+    arcpak/playarea.py, incl. the pop-order-dependent slope counter); None if the kernel
+    predates the export."""
+    try:
+        fn = lib.playarea_flood_fill
+    except Exception:
+        return None
+    fn.restype = ctypes.c_int
+    fn.argtypes = [ctypes.POINTER(ctypes.c_uint8), ctypes.POINTER(ctypes.c_double),
+                   ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_double,
+                   ctypes.POINTER(ctypes.c_uint8), ctypes.POINTER(ctypes.c_uint32)]
+    return fn
+
+
+_KERNEL, _COMPRESS, _FLOODFILL = _load_kernel()
+
+
+def flood_fill_c(blocked, G, ny, nx, si, sj, step, reach):
+    """C flood fill. G: row-major (ny, nx) float64 grid; blocked/reach: row-major uint8.
+    step=None (no slope rule) is encoded as -1.0. Returns (reached, slope_violations),
+    matching the Python DFS's counter exactly, or None when the kernel has no
+    playarea_flood_fill."""
+    if _FLOODFILL is None:
+        return None
+    try:
+        s = ctypes.c_uint32(0)
+        pb = blocked.ctypes.data_as(ctypes.POINTER(ctypes.c_uint8))
+        pr = reach.ctypes.data_as(ctypes.POINTER(ctypes.c_uint8))
+        reached = _FLOODFILL(pb, G.ctypes.data_as(ctypes.POINTER(ctypes.c_double)),
+                             ny, nx, si, sj, -1.0 if step is None else float(step),
+                             pr, ctypes.byref(s))
+    except Exception:
+        return None
+    if reached < 0:
+        return None
+    return reached, s.value
 
 
 class TheiaDecryptor:

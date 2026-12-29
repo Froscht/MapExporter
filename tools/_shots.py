@@ -55,7 +55,8 @@ def main():
         names[tabs.tabText(i).lower()] = i
 
     order = [("browser", None), ("karten", None), ("modelle", win.models_tab),
-             ("audio", win.audio_tab), ("texturen", win.textures_tab), ("bestand", None)]
+             ("audio", win.audio_tab), ("texturen", win.textures_tab), ("texte", win.texts_tab),
+             ("bestand", None)]
     label = {"karten": "maps", "modelle": "models", "texturen": "textures", "bestand": "inventory"}
 
     for tab_name, tab in order:

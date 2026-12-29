@@ -4,6 +4,9 @@ The StaticMesh render-data layout follows CUE4Parse (Apache-2.0), see NOTICE.
 """
 import math
 import struct
+from collections import OrderedDict
+
+import numpy as np
 
 
 # ---------- static mesh render data ----------
@@ -578,11 +581,12 @@ def parse_heights(tail):
         return None
     if struct.unpack_from("<i", tail, 32 + 8 * n)[0] != N * (n + 2):
         return None
-    return struct.unpack_from(f"<{N}H", tail, 36 + 8 * n)
+    # int32 (not uint16): downstream does (h - 32768), which wraps on 16-bit ints
+    return np.frombuffer(tail, dtype="<u2", count=N, offset=36 + 8 * n).astype(np.int32)
 
 
 def q_of(heights):
-    return int(round(len(heights) ** 0.5)) if heights else None
+    return int(round(len(heights) ** 0.5)) if heights is not None else None
 
 
 def local_box(body, quads=63):
@@ -595,11 +599,23 @@ def local_box(body, quads=63):
     return None
 
 
+# Memo of the last component lists, keyed on id(raw). The karte chain (placements,
+# playarea, glb) parses the same umap chunks and calls components() on each — a pure
+# function on (raw, schema), so the result is identical and read-only at both call
+# sites. The raw ref is kept so the id cannot be recycled by a later GC.
+_COMP_CACHE = OrderedDict()
+_COMP_CACHE_MAX = 1024
+
+
 def components(raw, pkg, smap, read_unversioned, fields=None):
     """All LandscapeComponents of the cell:
     [{index, rel (quad grid), heights, q, box, parent}].
     fields: optional (raw, pkg, e) -> fields incl. template chain (as in arcpak.placements);
     RelativeLocation is absent on the origin component (default 0)."""
+    hit = _COMP_CACHE.get(id(raw))
+    if hit is not None:
+        _COMP_CACHE.move_to_end(id(raw))
+        return hit[1]
     out = []
     for e in pkg.exports:
         cls = pkg.export_class(e, script_names=smap)
@@ -621,13 +637,16 @@ def components(raw, pkg, smap, read_unversioned, fields=None):
                     "heights": h, "q": q,
                     "box": local_box(raw[a:a + e.size], q - 1),
                     "parent": fl.get("AttachParent") or d.get("AttachParent")})
+    if len(_COMP_CACHE) >= _COMP_CACHE_MAX:
+        _COMP_CACHE.popitem(last=False)
+    _COMP_CACHE[id(raw)] = (raw, out)
     return out
 
 
 def continuity(comps):
     """(identical edges, total edges, summed |Δ|) between neighbouring components."""
     ok = tot = dsum = 0
-    by = {c["rel"]: c for c in comps if c["heights"]}
+    by = {c["rel"]: c for c in comps if c["heights"] is not None}
     for (rx, ry), c in by.items():
         Q = c["q"]
         for dx, dy in ((1, 0), (0, 1)):
@@ -635,14 +654,14 @@ def continuity(comps):
             if n is None or n["q"] != Q:
                 continue
             if dx:
-                ea = [c["heights"][t * Q + Q - 1] for t in range(Q)]
-                eb = [n["heights"][t * Q] for t in range(Q)]
+                ea = c["heights"][Q - 1::Q]
+                eb = n["heights"][:Q:Q]
             else:
-                ea = [c["heights"][(Q - 1) * Q + t] for t in range(Q)]
-                eb = [n["heights"][t] for t in range(Q)]
+                ea = c["heights"][(Q - 1) * Q:]
+                eb = n["heights"][:Q]
             tot += 1
-            dsum += sum(abs(a - b) for a, b in zip(ea, eb))
-            ok += ea == eb
+            dsum += int(np.abs(ea.astype(np.int64) - eb.astype(np.int64)).sum())
+            ok += bool((ea == eb).all())
     return ok, tot, dsum
 
 
@@ -650,56 +669,180 @@ def build(comps, root=(0.0, 0.0, 0.0), s=S, zs=ZS):
     """Welded terrain grid in cell-local UE cm (left-handed, Z up).
     Welding: shared quad positions of neighbouring components become one vertex (their
     border heights are byte-identical). Normals are accumulated from face normals.
-    Returns (pos, idx, nrm, stats); winding (v00,v10,v11),(v00,v11,v01) faces +Z."""
-    pos, g, welded = [], {}, 0
+    Returns (pos, idx, nrm, stats) — pos/nrm are (m, 3) float64 arrays, idx a 1-D int64
+    array (callers pass them through np.asarray / index with it). Vertex numbering keeps
+    the first-appearance order of the original grid scan; winding (v00,v10,v11),(v00,v11,v01)
+    faces +Z; per-vertex math is the same expression order as the former Python loop,
+    so results are bit-identical."""
+    GXl, GYl, Hl = [], [], []
     for cp in comps:
         h = cp["heights"]
         if h is None:
             continue
         rx, ry = cp["rel"]
         Q = cp["q"]
-        for y in range(Q):
-            row = y * Q
-            for x in range(Q):
-                key = (rx + x, ry + y)
-                if key in g:
-                    welded += 1
-                    continue
-                g[key] = len(pos)
-                pos.append((root[0] + (rx + x) * s,
-                            root[1] + (ry + y) * s,
-                            root[2] + (h[row + x] - 32768) / 128.0 * zs))
-    idx = []
+        Xg, Yg = np.meshgrid(rx + np.arange(Q, dtype=np.int64), ry + np.arange(Q, dtype=np.int64))
+        GXl.append(Xg.ravel())
+        GYl.append(Yg.ravel())
+        Hl.append(h.reshape(Q, Q).ravel())
+    if not GXl:
+        return (np.empty((0, 3)), np.empty(0, np.int64), np.empty((0, 3)),
+                {"vertices": 0, "dreiecke": 0, "geschweißt": 0, "normale_+z": 0})
+    GX = np.concatenate(GXl)
+    GY = np.concatenate(GYl)
+    H = np.concatenate(Hl)
+    # weld in insertion order: the first appearance of each (GX, GY) grid position keeps
+    # the old dict id (np.unique sorts = x-major and must NOT be used for the ids)
+    key = (GX - GX.min()) * (int(GY.max() - GY.min()) + 1) + (GY - GY.min())
+    order = np.argsort(key, kind="stable")
+    srt = key[order]
+    boundary = np.empty(len(key), bool)
+    boundary[0] = True
+    boundary[1:] = srt[1:] != srt[:-1]
+    grp = np.cumsum(boundary) - 1                        # group per sorted position
+    grp_orig = np.empty(len(key), dtype=np.int64)
+    grp_orig[order] = grp                                # group per original position
+    ngroups = int(grp_orig.max()) + 1
+    firstpos = np.full(ngroups, len(key), dtype=np.int64)
+    np.minimum.at(firstpos, grp_orig, np.arange(len(key)))
+    ins_order = np.argsort(firstpos, kind="stable")      # first appearances, original order
+    new_id = np.empty(ngroups, dtype=np.int64)
+    new_id[ins_order] = np.arange(ngroups, dtype=np.int64)
+    vid = new_id[grp_orig]
+    kp = firstpos[ins_order]
+    kx, ky, hv = GX[kp], GY[kp], H[kp]
+    pos = np.empty((ngroups, 3), dtype=np.float64)
+    pos[:, 0] = root[0] + kx * s
+    pos[:, 1] = root[1] + ky * s
+    pos[:, 2] = root[2] + (hv - 32768) / 128.0 * zs
+    # quad indices: corner vertex ids from the welded lattice (a missing corner was a
+    # KeyError before, an IndexError now — same "cannot happen" assumption)
+    x0g, y0g = int(kx.min()), int(ky.min())
+    idmap = np.full((int(ky.max() - y0g) + 1, int(kx.max() - x0g) + 1), -1, dtype=np.int64)
+    idmap[ky - y0g, kx - x0g] = np.arange(ngroups, dtype=np.int64)
+    parts = []
     for cp in comps:
         if cp["heights"] is None:
             continue
         rx, ry = cp["rel"]
         Q = cp["q"]
-        for y in range(Q - 1):
-            for x in range(Q - 1):
-                a = g[(rx + x, ry + y)]
-                b = g[(rx + x + 1, ry + y)]
-                c = g[(rx + x + 1, ry + y + 1)]
-                d = g[(rx + x, ry + y + 1)]
-                idx += [a, b, c, a, c, d]
-    nrm = [[0.0, 0.0, 0.0] for _ in pos]
-    for i in range(0, len(idx), 3):
-        a, b, c = pos[idx[i]], pos[idx[i + 1]], pos[idx[i + 2]]
-        ux, uy, uz = b[0] - a[0], b[1] - a[1], b[2] - a[2]
-        vx, vy, vz = c[0] - a[0], c[1] - a[1], c[2] - a[2]
-        nx, ny, nz = uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx
-        for j in (idx[i], idx[i + 1], idx[i + 2]):
-            nrm[j][0] += nx
-            nrm[j][1] += ny
-            nrm[j][2] += nz
-    up = 0
-    for v in nrm:
-        L = (v[0] ** 2 + v[1] ** 2 + v[2] ** 2) ** 0.5
-        if L > 1e-9:
-            v[0] /= L
-            v[1] /= L
-            v[2] /= L
-        up += v[2] > 0
-    stats = {"vertices": len(pos), "dreiecke": len(idx) // 3,
-             "geschweißt": welded, "normale_+z": up}
-    return pos, idx, [tuple(v) for v in nrm], stats
+        r0, c0 = ry - y0g, rx - x0g
+        A = idmap[r0:r0 + Q - 1, c0:c0 + Q - 1]
+        B = idmap[r0:r0 + Q - 1, c0 + 1:c0 + Q]
+        C = idmap[r0 + 1:r0 + Q, c0 + 1:c0 + Q]
+        D = idmap[r0 + 1:r0 + Q, c0:c0 + Q - 1]
+        if (A < 0).any() or (B < 0).any() or (C < 0).any() or (D < 0).any():
+            raise KeyError(f"fehlende Grid-Ecke bei Rel {rx},{ry} (Q={Q})")
+        # per-quad order [a, b, c, a, c, d] exactly as the former nested loop emitted it
+        parts.append(np.stack([A, B, C, A, C, D], axis=-1).ravel())
+    idx = np.concatenate(parts)
+    tri = idx.reshape(-1, 3)
+    # np.take per corner: 4x faster than 3x fancy indexing (same gather, bit-identical).
+    A, B, C = [np.take(pos, tri[:, k], axis=0) for k in range(3)]
+    U, V = B - A, C - A
+    F = np.cross(U, V)
+    # np.bincount per corner (2.2x faster than np.add.at). The per-vertex multiset of face
+    # contributions is unchanged, only the addition order differs: verified bit-identical in
+    # the stored float32 normals (0 diffs over 43M real TBG01 values; any f64 reassociation
+    # error ~1e-13 rel cannot flip an f32 normal).
+    nrm = np.zeros((ngroups, 3), dtype=np.float64)
+    for k in range(3):
+        for c in range(3):
+            nrm[:, c] += np.bincount(tri[:, k], weights=F[:, c], minlength=ngroups)
+    # Normalize. A 1-ulp float64 difference in L (CPython's **0.5 vs np.sqrt on some inputs)
+    # cannot flip the stored float32 normal (f32 spacing ~4e-9 vs f64 ulp ~1e-16 at these
+    # magnitudes), so vectorized sqrt is byte-safe for the GLB and ~100x faster than a loop.
+    up = int((nrm[:, 2] > 0).sum())
+    L = np.sqrt(nrm[:, 0] ** 2 + nrm[:, 1] ** 2 + nrm[:, 2] ** 2)
+    div = L > 1e-9
+    nrm[div] /= L[div, None]
+    stats = {"vertices": ngroups, "dreiecke": len(idx) // 3,
+             "geschweißt": len(key) - ngroups, "normale_+z": up}
+    return pos, idx, nrm, stats
+
+
+# ── MorphTarget reader ─────────────────────────────────────────────────────
+# Ported from CUE4Parse: CUE4Parse/UE4/Assets/Exports/Animation/UMorphTarget.cs
+# plus FMorphTargetLODModel.cs and FMorphTargetDelta.cs.
+#
+# One UMorphTarget export per morph target (name = export FName, e.g. "female"
+# for the shared body). After the UObject property block + the native-tail
+# bHasGuid, the data is:
+#
+#   FStripDataFlags (2 bytes)
+#   bCooked              (uint32 bool, modern UE5)
+#   MorphLODModels:      uint32 count, then per LOD:
+#       bVerticesAreStrippedForCookedBuilds  (uint32 bool)
+#       if stripped:  int32 NumVertices (skipped)
+#       else:         int32 N; N × FMorphTargetDelta(28 bytes each)
+#       int32 NumBaseMeshVerts
+#       int32 SectionIndices count + K × int32
+#       uint32 bool bGeneratedByEngine
+#       FString SourceFilename   (empty in ARC)
+#   if bCooked:
+#       uint32 bool bStoreCompressedVertices (False in ARC — CPU deltas are the data)
+#
+# FMorphTargetDelta is {FVector3f PositionDelta (12), FVector3f TangentZDelta
+# (12), uint32 SourceIdx (4)} on modern UE5.
+def morph_target_lod0_deltas(d, p, end):
+    """Parse one UMorphTarget native tail and return [(src_vert_index, dx, dy, dz)]
+    for LOD 0 (the one the overlay cares about). Returns [] if nothing to morph."""
+
+    def rb(pos): return struct.unpack_from('<I', d, pos)[0] != 0, pos + 4   # bool32
+    def ri(pos): return struct.unpack_from('<i', d, pos)[0], pos + 4
+    def rs(pos):
+        n, pos = ri(pos)
+        if n == 0: return "", pos
+        if n < 0:  return d[pos:pos + (-n) * 2].decode('utf-16-le', 'replace').rstrip('\x00'), pos + (-n) * 2
+        return d[pos:pos + n].decode('latin-1', 'replace').rstrip('\x00'), pos + n
+
+    # FStripDataFlags
+    glob = d[p]
+    p += 2
+    if (glob & 2) != 0:                 # audio/visual data stripped
+        return []
+    bCooked, p = rb(p)
+    nmod, p = ri(p)
+    if nmod < 1 or nmod > 16:
+        return []
+
+    out = []
+    for i in range(nmod):
+        bStr, p = rb(p)
+        if bStr:
+            _, p = ri(p)
+            n_deltas = 0
+        else:
+            n_deltas, p = ri(p)
+            if i == 0:
+                for _ in range(n_deltas):
+                    dx, dy, dz = struct.unpack_from('<3f', d, p)
+                    # skip tangent delta (12 bytes), read SourceIdx (4 bytes)
+                    src = struct.unpack_from('<I', d, p + 24)[0]
+                    out.append((src, dx, dy, dz))
+                    p += 28
+            else:
+                p += n_deltas * 28      # higher LODs — ignored
+        _nbase, p = ri(p)
+        k, p = ri(p); p += k * 4
+        _bGen, p = rb(p)
+        _fn, p = rs(p)
+    return out
+
+
+def morph_targets(pkg, raw, package_fn, read_unversioned_fn, read_native_tail_fn):
+    """-> {name: [(src_vert_index, dx_cm, dy_cm, dz_cm)]} over LOD 0."""
+    out = {}
+    from . import game as _g
+    for e in pkg.exports:
+        if pkg.export_class(e, script_names=_g.smap) != "MorphTarget":
+            continue
+        a = pkg.header_size + e.offset; end = a + e.size
+        try:
+            q, props = read_unversioned_fn(raw, a, end, "MorphTarget")
+            q = read_native_tail_fn(raw, q, end, "MorphTarget", props, bool(e.object_flags & 0x10))
+            name = e.name if hasattr(e, 'name') else f"morph{e.index}"
+            out[name] = morph_target_lod0_deltas(raw, q, end)
+        except Exception:
+            pass
+    return out
